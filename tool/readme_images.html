@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<!--
+  Source of the images in doc/images. To update one, open this file with
+  ?only=difference or ?only=ratchet and take an 840 px wide screenshot at 2x.
+  The numbers come from real runs, on a function that is a chain of `if`s.
+-->
+<meta charset="utf-8">
+<title>README images</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { width: 840px; background: #fff; color: #191919;
+    font: 18px/1.4 "Helvetica Neue", Helvetica, Arial, sans-serif; }
+  section { width: 840px; padding: 28px; }
+  h1 { font-size: 27px; line-height: 1.25; }
+  code { font-family: Menlo, Consolas, monospace; font-size: .92em; }
+  .muted { color: #666; }
+  .change { margin: 16px 0 18px; padding: 12px 18px; background: #f4f4f4; border-radius: 10px; }
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .card { border: 1px solid #d9d9d9; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; }
+  .tool { font: 600 20px Menlo, Consolas, monospace; }
+  .question { margin: 6px 0 14px; font-size: 21px; font-weight: 700; line-height: 1.3; }
+  .card svg { display: block; width: 100%; height: 176px; }
+  .result { margin-top: 14px; padding: 12px 14px; border-radius: 8px; background: #f4f4f4; font-size: 17px; min-height: 76px; }
+  .result b { display: block; }
+  .footer { margin-top: 18px; font-size: 19px; }
+  text { font: 17px "Helvetica Neue", Helvetica, Arial, sans-serif; fill: #191919; }
+  .t2 { fill: #666; } .b { font-weight: 700; } .m { font-family: Menlo, Consolas, monospace; font-size: 15px; }
+</style>
+
+<section id="difference">
+  <h1>One change, two different questions</h1>
+  <p class="change">A pull request adds 6 more branches to <code>applyCoupon()</code>.</p>
+  <div class="cards">
+    <div class="card">
+      <div class="tool">dart analyze</div>
+      <div class="question">Does the code break a rule?</div>
+      <svg viewBox="0 0 342 176">
+        <rect x="1" y="6" width="340" height="164" rx="8" fill="none" stroke="#d9d9d9"/>
+        <text class="t2" x="18" y="34">Looks at the code as it is now</text>
+        <g class="m"><text class="m" x="18" y="70">if (code == 1) {</text><text class="m" x="36" y="94">return 10;</text><text class="m" x="18" y="118">}</text><text class="m t2" x="18" y="146">… 16 more like this</text></g>
+        <g fill="#0aac23"><circle cx="312" cy="65" r="11"/><circle cx="312" cy="89" r="11"/><circle cx="312" cy="113" r="11"/></g>
+        <g fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M307 65l4 4 6-8M307 89l4 4 6-8M307 113l4 4 6-8"/></g>
+      </svg>
+      <div class="result"><b>✓ Passes</b>No issues found!</div>
+    </div>
+    <div class="card">
+      <div class="tool">dart_ratchet</div>
+      <div class="question">Did the code get worse?</div>
+      <svg viewBox="0 0 342 176">
+        <text class="t2" x="0" y="14">Compares complexity before and after</text>
+        <!-- 1 unit = 6 px, baseline y=146 -->
+        <line x1="0" x2="342" y1="146" y2="146" stroke="#d9d9d9"/>
+        <path d="M66 146V78a4 4 0 0 1 4-4h16a4 4 0 0 1 4 4v68z" fill="#257de0"/>
+        <path d="M176 146V42a4 4 0 0 1 4-4h16a4 4 0 0 1 4 4v104z" fill="#dc3c3d"/>
+        <line x1="0" x2="250" y1="56" y2="56" stroke="#666" stroke-width="1.5" stroke-dasharray="6 4"/>
+        <text class="t2" x="258" y="62">Limit 15</text>
+        <text class="b" x="98" y="98">12</text><text class="b" x="208" y="98">18</text>
+        <text x="78" y="168" text-anchor="middle">Before</text><text x="188" y="168" text-anchor="middle">After</text>
+      </svg>
+      <div class="result"><b>✕ Fails</b>Complexity 18 (12 → 18, limit 15)</div>
+    </div>
+  </div>
+  <p class="footer"><b>Use both.</b> <span class="muted">One catches mistakes, the other stops slow decay.</span></p>
+</section>
+
+<section id="ratchet">
+  <h1>Old problems are accepted. Making them worse is not.</h1>
+  <p class="muted" style="margin-top:6px">Complexity of one function that was already over the limit, across four pull requests</p>
+  <svg id="chart" viewBox="0 40 784 352" width="784" height="352" style="margin-top:10px;display:block"></svg>
+</section>
+
+<script>
+  // [name, value, accepted value at the time, what happened]
+  const steps = [
+    ['Today', 24, null, 'Recorded', ''],
+    ['PR 1', 24, 24, 'Passes', 'Not touched'],
+    ['PR 2', 27, 24, 'Fails', 'Got worse'],
+    ['PR 3', 19, 24, 'Passes', 'Improved, recorded'],
+    ['PR 4', 22, 19, 'Fails', 'Got worse again'],
+  ];
+  const base = 310, unit = 9, slot = 136, y = v => base - v * unit;
+  let s = `<line x1="0" x2="680" y1="${base}" y2="${base}" stroke="#d9d9d9"/>`;
+  steps.forEach(([name, v, , result, note], i) => {
+    const x = i * slot + slot / 2, fails = result === 'Fails';
+    s += `<path d="M${x - 12} ${base}V${y(v) + 4}a4 4 0 0 1 4-4h16a4 4 0 0 1 4 4V${base}z" fill="${fails ? '#dc3c3d' : '#257de0'}"/>`
+      + `<text class="b" x="${x}" y="${y(v) - 9}" text-anchor="middle">${v}</text>`
+      + `<text x="${x}" y="${base + 24}" text-anchor="middle">${name}</text>`
+      + `<text class="b" x="${x}" y="${base + 52}" text-anchor="middle">${fails ? '✕ ' : result === 'Passes' ? '✓ ' : ''}${result}</text>`
+      + `<text class="t2" style="font-size:15px" x="${x}" y="${base + 76}" text-anchor="middle">${note}</text>`;
+  });
+  // The accepted value: 24 until PR 3 is recorded, then 19.
+  const drop = 3 * slot + slot / 2 + 40;
+  s += `<path d="M${slot / 2 - 12} ${y(24)}H${drop}V${y(19)}H680" fill="none" stroke="#191919" stroke-width="2" stroke-linejoin="round"/>`
+    + `<text class="b" x="690" y="${y(19) - 4}">Accepted</text><text x="690" y="${y(19) + 17}">24 → 19</text>`
+    + `<line x1="0" x2="680" y1="${y(15)}" y2="${y(15)}" stroke="#666" stroke-width="1.5" stroke-dasharray="6 4"/>`
+    + `<text class="t2" x="690" y="${y(15) + 10}">Limit 15</text>`;
+  document.getElementById('chart').innerHTML = s;
+  const only = new URLSearchParams(location.search).get('only');
+  if (only) document.querySelectorAll('section').forEach(e => e.hidden = e.id !== only);
+</script>

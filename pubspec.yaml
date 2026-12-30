@@ -1,9 +1,13 @@
 name: dart_ratchet
-description: Measures Dart and Flutter code quality metrics and fails CI only when they get worse than the recorded baseline.
-version: 0.1.0
+description: Fails CI only when Dart or Flutter code gets worse. Tracks complexity, nesting and size per function, accepts old problems, and complements dart analyze.
+version: 0.1.1
 repository: https://github.com/masa-futa/dart_ratchet
 topics: [cli, code-quality, metrics, static-analysis]
-publish_to: none
+screenshots:
+  - description: The same change in dart analyze, which passes, and in dart_ratchet, which fails because complexity rose from 12 to 18.
+    path: doc/images/difference.png
+  - description: A function already over the limit is accepted. Making it worse fails. Recording an improvement lowers the accepted value.
+    path: doc/images/ratchet.png
 
 environment:
   sdk: ^3.13.0
