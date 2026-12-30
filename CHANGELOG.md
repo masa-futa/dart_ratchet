@@ -1,3 +1,7 @@
+## 0.1.1
+
+- First version on pub.dev. Adds an example; the behavior is the same as 0.1.0
+
 ## 0.1.0
 
 First release.

@@ -2,12 +2,12 @@
 
 A CLI and GitHub Action that measures Dart / Flutter code quality and fails CI **only on regressions**.
 
-> Early release: anything may change before 1.0. Not yet published to pub.dev or the GitHub Marketplace.
+> Early release: anything may change before 1.0. Tested on Linux and macOS; not yet on Windows.
 
 ## CLI
 
 ```console
-$ dart pub global activate --source git https://github.com/masa-futa/dart_ratchet.git --git-ref v0.1.0
+$ dart pub global activate dart_ratchet
 $ dart_ratchet check       # measure and judge
 $ dart_ratchet baseline    # accept today's violations
 $ dart_ratchet hotspots    # list complex files that change often
@@ -40,7 +40,7 @@ jobs:
       - run: |
           rm -f tests.json
           dart test --file-reporter=json:tests.json || true
-      - uses: masa-futa/dart_ratchet@v0.1.0
+      - uses: masa-futa/dart_ratchet@v0.1.1
         with:
           analyze: analyze.json
           tests: tests.json
