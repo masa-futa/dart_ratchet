@@ -124,3 +124,48 @@ The rules changed while we measured. The 57 modules come from a prototype that c
 | `lib/src/commands/create/templates` | VeryGoodOpenSource/very_good_cli | 17 × 1 | The abstraction the templates depend on |
 
 </details>
+
+## Evaluating circular dependencies
+
+Before building the `cycles` command, we looked for cycles in the same 6 repositories, between files and between directories. An AI reviewer read the code of each cycle and decided whether breaking it was worth it. 3 of the 42 cycles were copies of others in flutter/samples and were judged once.
+
+| | Found | Judged | Worth breaking |
+| --- | --- | --- | --- |
+| Between files | 21 | 20 | 11 (55%) |
+| Between directories | 21 | 19 | 5 (26%) |
+
+- **Only a list, no warning.** 55% is below the 70% we required for LCOM4
+- **Only files.** 4 of the 5 directory cycles worth breaking show the same problem as a file cycle. Most of the others come from a directory that holds the entry point next to shared files
+- **No advice on what to remove.** Proposing the fewest imports was right for only 2 of the 11 file cycles. Usually one small declaration has to move, and then the import in the other direction goes away. So `cycles` shows the names in every direction
+- **Size does not help to choose.** 6 of 13 cycles of two files were worth breaking, and 5 of 7 larger ones. The numbers are too small for a limit
+
+The prototype counted every import. 2 of the 20 file cycles were not real, so `cycles` counts an import only if the code uses a name it makes visible. With this rule, both are gone, the largest cycle in riverpod shrinks from 8 files to the 3 that matter, and all 11 worth breaking are still found: 19 cycles in total.
+
+The samples are small, and the large cycles were not read in full.
+
+<details><summary>The 20 file cycles, as the prototype found them</summary>
+
+| Repository | Files | Number | Judgment |
+| --- | --- | --- | --- |
+| VeryGoodOpenSource/very_good_cli | `command_runner.dart`, `commands/update.dart` … in `lib/src` | 10 | **Worth breaking**: one constant, and a runner that builds what registers it |
+| felangel/bloc | `app_localizations.dart`, `app_localizations_en.dart` in `examples/flutter_todos/lib/l10n` | 2 | Generated type and its variants |
+| felangel/bloc | `bloc.dart`, `bloc_observer.dart` in `packages/bloc/lib/src` | 2 | Type and its observer |
+| felangel/bloc | `analysis_options.dart`, `env.dart` in `packages/bloc_lint/lib/src` | 2 | **Worth breaking**: one function makes a low-level file know a parser |
+| felangel/bloc | `lint_rule.dart`, `linter.dart` … in `packages/bloc_lint/lib/src` | 11 | Rules and their registry |
+| flutter/samples | `main.dart`, `main_development.dart` in `compass_app/app/lib` | 2 | **Worth breaking**: the app widget is in an entry point |
+| flutter/samples | `model/search.dart`, `serializers.dart` … in `desktop_photo_search/material/lib/src` | 13 | Value classes and their registry |
+| flutter/samples | `author.dart`, `book.dart` in `navigation_and_routing/lib/src/data` | 2 | Two-way model |
+| masa-futa/flutter_boiler_template | `screen/home/home_screen.dart`, `util/router/app_router.dart` in `packages/app/mvvm/lib` | 2 | **Worth breaking**: a screen imports the route table for one helper |
+| masa-futa/scenario_patrol | `config/config.dart`, `emitter/emit_context.dart` … in `packages/scenario_patrol_generator/lib/src` | 50 | **Worth breaking**: constants in upper layers, such as `schemaPath` |
+| masa-futa/scenario_patrol | `en_messages.dart`, `messages.dart` in `packages/scenario_patrol_generator/lib/src/validator` | 2 | Type and its variants |
+| rrousselGit/riverpod | `screens/home.dart`, `widgets/search_bar.dart` in `examples/marvel/lib/src` | 2 | **Worth breaking**: a widget imports a screen for its providers |
+| rrousselGit/riverpod | `detail.dart`, `search.dart` in `examples/pub/lib` | 2 | Not real: only in a doc comment |
+| rrousselGit/riverpod | `common/listenable.dart`, `core/persist.dart` … in `packages/riverpod/lib/src` | 8 | **Worth breaking**: a typedef in the framework, and a core class that needs a provider |
+| rrousselGit/riverpod | `riverpod_annotation.dart`, `src/riverpod_annotation.dart` in `packages/riverpod_annotation/lib` | 2 | Not real: imports its own package's main file |
+| rrousselGit/riverpod | `frame_view.dart`, `frames.dart` in `packages/riverpod_devtool/lib/src` | 2 | **Worth breaking**: a theme color in a view |
+| rrousselGit/riverpod | `elements.dart`, `frames.dart` in `packages/riverpod_devtool_core/lib/src` | 2 | Two parts of one concept |
+| rrousselGit/riverpod | `inspector.dart`, `package_name_provider.dart` … in `packages/riverpod_devtool_core/lib/src` | 3 | **Worth breaking**: the lower layer reads a UI setting |
+| rrousselGit/riverpod | `riverpod_generator.dart`, `templates/family.dart` … in `packages/riverpod_generator/lib/src` | 6 | **Worth breaking**: the templates import the generator for its naming helpers |
+| rrousselGit/riverpod | `wrap_with_consumer.dart`, `wrap_with_provider_scope.dart` in `packages/riverpod_lint/lib/src/assists/wrap` | 2 | **Worth breaking**: two siblings hold each other's shared code |
+
+</details>

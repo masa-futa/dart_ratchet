@@ -95,4 +95,12 @@ This lists files that are complex and change often, highest score first. Startin
 $ dart_ratchet modules
 ```
 
-This lists directories that many files use and that depend on many files themselves, with their instability, abstractness and distance from the main sequence. Look at the top entries for responsibilities to split or dependencies to reverse. The ratios are for reference: a high distance alone is not a problem ([why](calibration.md#evaluating-the-dependency-values)). Neither command affects the verdict.
+This lists directories that many files use and that depend on many files themselves, with their instability, abstractness and distance from the main sequence. Look at the top entries for responsibilities to split or dependencies to reverse. The ratios are for reference: a high distance alone is not a problem ([why](calibration.md#evaluating-the-dependency-values)).
+
+```console
+$ dart_ratchet cycles
+```
+
+This lists files that depend on each other in a circle, with the names that connect them. Look for a constant or helper that would fit better in another file. Not every cycle needs to go: a type and its variants often name each other.
+
+None of these three commands affects the verdict.

@@ -71,3 +71,19 @@ This is the output of `dart_ratchet modules --format json`. Its `schemaVersion` 
 | `modules[].users` / `modules[].dependencies` | Number of files that depend on it / that it depends on |
 | `modules[].types` / `modules[].abstractTypes` | Number of types / how many of them are abstract |
 | `modules[].instability` / `abstractness` / `distance` | Rounded to 4 decimals, or `null` if there is no value |
+
+## cycles (schemaVersion 1)
+
+This is the output of `dart_ratchet cycles --format json`. Its `schemaVersion` is separate from the others. [Section 2.6 of the specification](specification.md#26-circular-dependencies-cycles) defines the terms.
+
+| Field | Description |
+| --- | --- |
+| `tool` | Name and version of the CLI |
+| `files` / `excludedFiles` | Number of files measured / number left out by `exclude` or detected as generated code |
+| `cycleCount` | Number of cycles before `--top` is applied |
+| `cycles[]` | The most files first, then by the path of the first file, up to the `--top` count |
+| `cycles[].files[]` | Paths relative to the root, sorted |
+| `cycles[].dependencies[]` | Every dependency among these files, sorted by `file`, then `next` |
+| `cycles[].dependencies[].file` / `next` | The file that uses the names / the file that declares them |
+| `cycles[].dependencies[].uses[]` | The names, sorted |
+| `cycles[].loops[]` | Files in the order in which each depends on the next. The last one depends on the first |

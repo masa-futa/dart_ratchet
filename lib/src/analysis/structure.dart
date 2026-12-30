@@ -15,13 +15,18 @@ FileStructure readStructure(SourceFile source) {
   final types = declarations.where(_isType);
   final exports = [
     for (final directive in directives.whereType<ExportDirective>())
-      for (final uri in _uris(directive)) (uri: uri, shown: _shown(directive)),
+      ..._links(directive),
   ];
+  final used = <String>{};
+  final qualified = <String>{};
+  for (final declaration in declarations) {
+    _collectNames(declaration, used, qualified);
+  }
   return FileStructure(
     path: source.path,
     imports: [
       for (final directive in directives.whereType<ImportDirective>())
-        ..._uris(directive),
+        ..._links(directive, prefix: directive.prefix?.name),
     ],
     exports: exports,
     parts: [
@@ -35,12 +40,9 @@ FileStructure readStructure(SourceFile source) {
         directives.every(
           (d) => d is LibraryDirective || d is NamespaceDirective,
         ),
-    declaredNames: _publicNames(declarations),
-    usedNames: {
-      for (final directive in directives.whereType<NamespaceDirective>())
-        ...?_shown(directive),
-      ...declarations.expand(_identifiers),
-    },
+    declarations: _publicDeclarations(declarations),
+    usedNames: used,
+    qualifiedNames: qualified,
     types: types.length,
     abstractTypes: types.where(_isAbstract).length,
   );
@@ -54,7 +56,7 @@ FileStructure addUnmeasuredParts(
   required Set<String> measured,
   required LanguageVersions versions,
 }) {
-  final names = <String>{};
+  final found = <Map<String, Set<String>>>[];
   for (final part in file.parts) {
     final path = p.posix.normalize(
       p.posix.join(p.posix.dirname(file.path), part),
@@ -67,21 +69,33 @@ FileStructure addUnmeasuredParts(
         content: File(absolute).readAsStringSync(),
         languageVersion: versions.forDirectory(p.dirname(absolute)),
       );
-      names.addAll(_publicNames(source.unit.declarations));
+      found.add(_publicDeclarations(source.unit.declarations));
     } on RatchetException {
       // Files that are not measured may have syntax errors.
     } on FileSystemException {
       // Nor do they have to be readable.
     }
   }
-  return names.isEmpty ? file : file.withDeclaredNames(names);
+  return found.isEmpty ? file : file.withDeclarations(mergeDeclarations(found));
 }
 
-List<String> _uris(NamespaceDirective directive) => [
-  ?directive.uri.stringValue,
-  for (final configuration in directive.configurations)
-    ?configuration.uri.stringValue,
-];
+/// One for each branch of a conditional import or export.
+Iterable<Link> _links(NamespaceDirective directive, {String? prefix}) =>
+    [
+      ?directive.uri.stringValue,
+      for (final configuration in directive.configurations)
+        ?configuration.uri.stringValue,
+    ].map(
+      (uri) => Link(
+        uri,
+        shown: _shown(directive),
+        hidden: {
+          for (final hide in directive.combinators.whereType<HideCombinator>())
+            for (final name in hide.hiddenNames) name.name,
+        },
+        prefix: prefix,
+      ),
+    );
 
 Set<String>? _shown(NamespaceDirective directive) {
   final shows = directive.combinators.whereType<ShowCombinator>();
@@ -92,13 +106,17 @@ Set<String>? _shown(NamespaceDirective directive) {
   };
 }
 
-Set<String> _publicNames(Iterable<CompilationUnitMember> declarations) => {
-  for (final name in declarations.expand(_declaredNames))
-    if (!name.startsWith('_')) name,
-};
+Map<String, Set<String>> _publicDeclarations(
+  Iterable<CompilationUnitMember> declarations,
+) => mergeDeclarations([
+  for (final declaration in declarations)
+    for (final name in _declaredNames(declaration))
+      if (!name.startsWith('_'))
+        {
+          name: {name, ..._extensionMembers(declaration)},
+        },
+]);
 
-/// Extensions are used through their members, so those count too, unless the
-/// extension cannot be imported.
 Iterable<String> _declaredNames(CompilationUnitMember member) =>
     switch (member) {
       ClassDeclaration(:final namePart) ||
@@ -107,13 +125,7 @@ Iterable<String> _declaredNames(CompilationUnitMember member) =>
       TopLevelVariableDeclaration(:final variables) => [
         for (final variable in variables.variables) variable.name.lexeme,
       ],
-      ExtensionDeclaration(:final name?, :final body)
-          when !name.lexeme.startsWith('_') =>
-        [
-          name.lexeme,
-          for (final member in body.members)
-            if (member is MethodDeclaration) member.name.lexeme,
-        ],
+      ExtensionDeclaration(:final name) => [?name?.lexeme],
       ClassTypeAlias(:final name) ||
       MixinDeclaration(:final name) ||
       FunctionDeclaration(:final name) ||
@@ -122,13 +134,32 @@ Iterable<String> _declaredNames(CompilationUnitMember member) =>
       _ => const [],
     };
 
-Iterable<String> _identifiers(CompilationUnitMember member) sync* {
+/// Extensions are used through their members, so those count too.
+Iterable<String> _extensionMembers(CompilationUnitMember member) => [
+  if (member case ExtensionDeclaration(:final body))
+    for (final member in body.members)
+      if (member is MethodDeclaration && !member.name.lexeme.startsWith('_'))
+        member.name.lexeme,
+];
+
+void _collectNames(
+  CompilationUnitMember member,
+  Set<String> used,
+  Set<String> qualified,
+) {
   // With a doc comment, member.beginToken is the comment.
   Token? token = member.metadata.isEmpty
       ? member.firstTokenAfterCommentAndMetadata
       : member.metadata.first.beginToken;
   while (token != null) {
-    if (token.isIdentifier) yield token.lexeme;
+    if (token.isIdentifier) {
+      used.add(token.lexeme);
+      if (token.next?.type == TokenType.PERIOD) {
+        if (token.next?.next case final name? when name.isIdentifier) {
+          qualified.add('${token.lexeme}.${name.lexeme}');
+        }
+      }
+    }
     if (token == member.endToken) return;
     token = token.next;
   }

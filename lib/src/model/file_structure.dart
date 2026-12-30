@@ -1,5 +1,18 @@
-/// A URI, and the names in its `show`. Null if it passes on every name.
-typedef Export = ({String uri, Set<String>? shown});
+/// The URI of an import or export, and the names it passes on.
+final class Link {
+  const Link(this.uri, {this.shown, this.hidden = const {}, this.prefix});
+
+  final String uri;
+
+  /// The names in its `show`. Null if it has none.
+  final Set<String>? shown;
+
+  /// The names in its `hide`.
+  final Set<String> hidden;
+
+  /// The prefix of an import.
+  final String? prefix;
+}
 
 /// What the dependencies between modules are computed from.
 final class FileStructure {
@@ -10,8 +23,9 @@ final class FileStructure {
     required this.parts,
     required this.isPart,
     required this.isReExportOnly,
-    required this.declaredNames,
+    required this.declarations,
     required this.usedNames,
+    required this.qualifiedNames,
     required this.types,
     required this.abstractTypes,
   });
@@ -20,8 +34,8 @@ final class FileStructure {
   final String path;
 
   /// URIs as written, including every branch of a conditional one.
-  final List<String> imports;
-  final List<Export> exports;
+  final List<Link> imports;
+  final List<Link> exports;
   final List<String> parts;
 
   /// Whether it has a `part of` directive.
@@ -30,12 +44,15 @@ final class FileStructure {
   /// Whether it only passes on the declarations of other files.
   final bool isReExportOnly;
 
-  /// Public names of the top-level declarations and of the members of
-  /// extensions.
-  final Set<String> declaredNames;
+  /// Public names of the top-level declarations, each with the names that show
+  /// its use: its own and, for an extension, those of its members.
+  final Map<String, Set<String>> declarations;
 
-  /// Every identifier in the declarations, and the names in each `show`.
+  /// Every identifier in the declarations.
   final Set<String> usedNames;
+
+  /// Every `a.b` in the declarations.
+  final Set<String> qualifiedNames;
 
   /// Number of classes, mixins, enums and extension types.
   final int types;
@@ -43,16 +60,28 @@ final class FileStructure {
   /// How many of [types] are `abstract` or `sealed` classes.
   final int abstractTypes;
 
-  FileStructure withDeclaredNames(Set<String> names) => FileStructure(
-    path: path,
-    imports: imports,
-    exports: exports,
-    parts: parts,
-    isPart: isPart,
-    isReExportOnly: isReExportOnly,
-    declaredNames: {...declaredNames, ...names},
-    usedNames: usedNames,
-    types: types,
-    abstractTypes: abstractTypes,
-  );
+  FileStructure withDeclarations(Map<String, Set<String>> more) =>
+      FileStructure(
+        path: path,
+        imports: imports,
+        exports: exports,
+        parts: parts,
+        isPart: isPart,
+        isReExportOnly: isReExportOnly,
+        declarations: mergeDeclarations([declarations, more]),
+        usedNames: usedNames,
+        qualifiedNames: qualifiedNames,
+        types: types,
+        abstractTypes: abstractTypes,
+      );
+}
+
+Map<String, Set<String>> mergeDeclarations(
+  Iterable<Map<String, Set<String>>> all,
+) {
+  final merged = <String, Set<String>>{};
+  for (final declarations in all) {
+    declarations.forEach((name, uses) => (merged[name] ??= {}).addAll(uses));
+  }
+  return merged;
 }

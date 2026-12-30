@@ -1,15 +1,11 @@
 import 'package:args/command_runner.dart';
 
-import '../analysis/packages.dart';
-import '../analysis/parser.dart';
-import '../analysis/project_analyzer.dart';
-import '../analysis/structure.dart';
-import '../model/file_structure.dart';
 import '../model/modules.dart';
 import '../render/modules_text.dart';
 import 'output_options.dart';
 import 'project_options.dart';
 import 'runner.dart';
+import 'structures.dart';
 
 /// Only shows information, so it exits with the passed code whatever it finds.
 final class ModulesCommand extends Command<int> {
@@ -45,26 +41,11 @@ final class ModulesCommand extends Command<int> {
     }
     final top = parseTop();
     final project = Project.load(args, cwd: cwd);
-    final files = <FileStructure>[];
-    final result = analyzeProject(
-      root: project.root,
-      paths: project.defaultPaths(),
-      config: project.config.withEnabled((_) => false),
-      useSuppressions: false,
-      onSource: (source) => files.add(readStructure(source)),
+    final (:result, :files, :findPackage) = readStructures(project);
+    final (:modules, :reExportOnly) = collectModules(
+      files,
+      findPackage: findPackage,
     );
-    final packages = Packages(project.root, result.files);
-    final measured = result.files.toSet();
-    final versions = LanguageVersions();
-    final (:modules, :reExportOnly) = collectModules([
-      for (final file in files)
-        addUnmeasuredParts(
-          file,
-          root: project.root,
-          measured: measured,
-          versions: versions,
-        ),
-    ], findPackage: packages.find);
     final report = ModulesReport(
       files: result.files.length,
       excludedFiles: result.excludedFiles,

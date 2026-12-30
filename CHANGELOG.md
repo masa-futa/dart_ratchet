@@ -1,6 +1,7 @@
 ## Unreleased
 
 - `modules` lists the directories that many files use and that depend on many files, with their instability, abstractness and distance from the main sequence. It does not affect the verdict
+- `cycles` lists files that depend on each other in a circle, and the names that connect them. It does not affect the verdict either
 
 ## 0.1.1
 
