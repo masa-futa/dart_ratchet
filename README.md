@@ -47,7 +47,7 @@ $ dart_ratchet cycles      # list files that depend on each other in a circle
 | Command | Question it answers |
 | --- | --- |
 | `hotspots` | Which complex files do we keep changing? |
-| `modules` | In which directories does a change spread the furthest? Also shows instability, abstractness and distance from the main sequence |
+| `modules` | Which directories do many files use, and also depend on many files? Also shows instability, abstractness and distance from the main sequence |
 | `cycles` | Which files depend on each other in a circle, and because of which names? |
 
 `cycles` shows the way around, so you can see what to move. Here `packageName` is in the wrong file:
