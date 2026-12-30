@@ -70,7 +70,7 @@ final class Suppression {
   final String reason;
 }
 
-/// The result of `check`. docs/json-schema.md describes the JSON.
+/// The result of `check`. doc/json-schema.md describes the JSON.
 final class Report {
   const Report({
     required this.files,

@@ -39,7 +39,7 @@ List<Hotspot> rankHotspots({
   return hotspots.take(top).toList();
 }
 
-/// The result of `hotspots`. docs/json-schema.md describes the JSON.
+/// The result of `hotspots`. doc/json-schema.md describes the JSON.
 final class HotspotsReport {
   const HotspotsReport({
     required this.files,

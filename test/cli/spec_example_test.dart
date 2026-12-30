@@ -6,7 +6,7 @@ import '../support.dart';
 
 void main() {
   test('the example config in the spec can be read as is', () async {
-    final spec = File('docs/specification.md').readAsStringSync();
+    final spec = File('doc/specification.md').readAsStringSync();
     final example = RegExp(
       r'```yaml\n(.*?)```',
       dotAll: true,

@@ -20,7 +20,7 @@ final class Lcom4 implements Metric {
     kind: MetricKind.threshold,
     severity: Severity.warning,
     threshold: 1,
-    // Produced many false alarms on real code (docs/calibration.md).
+    // Produced many false alarms on real code (doc/calibration.md).
     enabledByDefault: false,
     options: {
       _ignoreExtends: ['StatelessWidget'],
