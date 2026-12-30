@@ -4,6 +4,15 @@ Dart / Flutter のコード品質を数値で測り、**悪化だけ**を CI で
 
 > 開発中です。まだ pub.dev と GitHub Marketplace には公開していません。
 
+## CLI
+
+```console
+$ dart pub global activate --source git https://github.com/masa-futa/dart_ratchet.git
+$ dart_ratchet check       # 測って判定する
+$ dart_ratchet baseline    # 今ある違反を許容する
+$ dart_ratchet hotspots    # よく変わり、複雑なファイルを表示する
+```
+
 ## GitHub Action
 
 ```yaml
@@ -54,6 +63,9 @@ jobs:
 
 ## 文書
 
+- 導入の手順: [docs/getting-started.md](docs/getting-started.md)
+- AI エージェント向けの手順: [docs/ai-guide.md](docs/ai-guide.md)
+- JSON の形式: [docs/json-schema.md](docs/json-schema.md)
 - 仕様: [docs/specification.md](docs/specification.md)
 - しきい値の根拠: [docs/calibration.md](docs/calibration.md)
 - 進め方とレビューの観点: [CONTRIBUTING.md](CONTRIBUTING.md)
