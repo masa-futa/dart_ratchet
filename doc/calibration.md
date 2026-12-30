@@ -79,3 +79,48 @@ Rows that give only a cause missed the mark.
 | 20 | [IdCatalog](https://github.com/masa-futa/scenario_patrol/blob/f305ffa/packages/scenario_patrol_generator/lib/src/resolver/id_catalog.dart#L39) | masa-futa/scenario_patrol | **Worth considering**: a read-only catalog also keeps usage records |
 
 </details>
+
+## Evaluating the dependency values
+
+The `modules` command shows instability (I), abstractness (A) and the distance from the main sequence (D). Before building it, we checked on the same 6 repositories which of the values help to find code worth changing. An AI reviewer read the code of each module and its users, and decided whether a change such as splitting it or reversing a dependency was worth considering.
+
+| How the modules were chosen | Worth considering |
+| --- | --- |
+| 20 at random out of 57 with D ≥ 0.7 | 2 (10%) |
+| The top 3 or 4 of each repository, in the order `modules` uses (20) | 12 (60%) |
+| At random from the rest (17) | 2 (12%) |
+
+The last two groups were mixed, without telling the reviewer which was which. The samples are small, and the share differed by repository: 4 of 4 in scenario_patrol and riverpod, none of 3 in flutter/samples.
+
+- **D is shown but does not affect the order.** 262 of the 357 modules with types have no abstract type, so D is usually 1 − I. Small parts used from one place get D = 1.0. In the 2 that were worth considering, the reason was not a lack of abstraction
+- **Users × dependencies decides the order.** Most of the reasons were directories that depend on each other, often because of one misplaced constant or helper. The command does not detect such cycles itself
+- **A module is a directory.** Using the top-level directories below `lib/src` instead gave similar numbers (51 instead of 57 with D ≥ 0.7) but needs an assumption about the layout
+
+The rules changed while we measured. The 57 modules come from a prototype that counted a file that re-exports as an ordinary file. Such files then filled the top of the list (8 of the first 20), so `modules` looks through them. Following every export credited unused files too, so only names that the user's code contains count. The 20 at the top are those of the final rules. 9 of them had already been judged in the prototype's list, and those judgments were kept.
+
+<details><summary>The 20 modules at the top</summary>
+
+| Module | Repository | Users × dependencies | Judgment |
+| --- | --- | --- | --- |
+| `packages/flutter_bloc/lib/src` | felangel/bloc | 33 × 2 | Cohesive public API |
+| `examples/flutter_firebase_login/packages/authentication_repository/lib/src` | felangel/bloc | 7 × 2 | Adapter with injectable dependencies |
+| `packages/bloc_lint/lib/src` | felangel/bloc | 12 × 1 | **Worth considering**: one file holds the list of rules and what every rule needs |
+| `packages/app/mvvm/lib/util/router` | masa-futa/flutter_boiler_template | 2 × 3 | **Worth considering**: a navigation helper next to the route table makes a cycle |
+| `packages/app/mvvm/lib/screen/home` | masa-futa/flutter_boiler_template | 1 × 5 | A single screen |
+| `packages/features/todo/lib/src/todo_list_tile` | masa-futa/flutter_boiler_template | 1 × 3 | A single widget |
+| `packages/riverpod/lib/src` | rrousselGit/riverpod | 57 × 5 | **Worth considering**: a cycle through a file that re-exports everything |
+| `packages/riverpod/lib/src/providers` | rrousselGit/riverpod | 30 × 4 | **Worth considering**: the core extends a class from here |
+| `packages/riverpod_generator/lib/src` | rrousselGit/riverpod | 6 × 9 | **Worth considering**: the templates import the generator for its naming helpers |
+| `packages/riverpod_devtool_core/lib/src` | rrousselGit/riverpod | 12 × 4 | **Worth considering**: the lower layer reads a UI setting |
+| `desktop_photo_search/fluent_ui/lib/src` | flutter/samples | 12 × 12 | Registry, mostly generated |
+| `desktop_photo_search/material/lib/src` | flutter/samples | 12 × 12 | Registry, mostly generated |
+| `compass_app/app/lib/routing` | flutter/samples | 10 × 13 | Meant to know every screen |
+| `packages/scenario_patrol_generator/lib/src/emitter` | masa-futa/scenario_patrol | 48 × 9 | **Worth considering**: a cycle with the resolver |
+| `packages/scenario_patrol_generator/lib/src/resolver` | masa-futa/scenario_patrol | 21 × 12 | **Worth considering**: several jobs, and it imports upper layers |
+| `packages/scenario_patrol_generator/lib/src/config` | masa-futa/scenario_patrol | 15 × 7 | **Worth considering**: a cycle with the schema because of one constant |
+| `packages/scenario_patrol_generator/lib/src` | masa-futa/scenario_patrol | 6 × 16 | **Worth considering**: imports a helper from the CLI |
+| `lib/src/cli` | VeryGoodOpenSource/very_good_cli | 10 × 3 | **Worth considering**: the test runner could be split out |
+| `lib/src` | VeryGoodOpenSource/very_good_cli | 11 × 2 | **Worth considering**: a cycle with the commands because of one constant |
+| `lib/src/commands/create/templates` | VeryGoodOpenSource/very_good_cli | 17 × 1 | The abstraction the templates depend on |
+
+</details>

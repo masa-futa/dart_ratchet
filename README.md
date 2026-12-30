@@ -36,6 +36,7 @@ $ dart pub global activate dart_ratchet
 $ dart_ratchet check       # measure and judge
 $ dart_ratchet baseline    # accept today's violations
 $ dart_ratchet hotspots    # list complex files that change often
+$ dart_ratchet modules     # list directories that many files use and that depend on many
 ```
 
 ## GitHub Action

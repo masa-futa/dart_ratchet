@@ -90,3 +90,9 @@ $ dart_ratchet hotspots --since 2026-01-01
 ```
 
 This lists files that are complex and change often, highest score first. Starting here makes it more likely that reducing existing violations pays off. Git 2.37 or later is required.
+
+```console
+$ dart_ratchet modules
+```
+
+This lists directories that many files use and that depend on many files themselves, with their instability, abstractness and distance from the main sequence. Look at the top entries for responsibilities to split or dependencies to reverse. The ratios are for reference: a high distance alone is not a problem ([why](calibration.md#evaluating-the-dependency-values)). Neither command affects the verdict.

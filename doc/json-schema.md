@@ -54,3 +54,20 @@ This is the output of `dart_ratchet hotspots --format json`. Its `schemaVersion`
 | `hotspots[].changes` | Number of changes |
 | `hotspots[].complexity` | Total cyclomatic complexity of the file |
 | `hotspots[].score` | `changes` × `complexity` |
+
+## modules (schemaVersion 1)
+
+This is the output of `dart_ratchet modules --format json`. Its `schemaVersion` is separate from the others. [Section 2.5 of the specification](specification.md#25-dependencies-between-modules-modules) defines the values.
+
+| Field | Description |
+| --- | --- |
+| `tool` | Name and version of the CLI |
+| `files` / `excludedFiles` | Number of files measured / number left out by `exclude` or detected as generated code |
+| `moduleCount` | Number of modules before `--top` is applied |
+| `reExportOnly` | Number of modules left out because they only re-export |
+| `modules[]` | The most users × dependencies first, then the most users, then by path, up to the `--top` count |
+| `modules[].module` | Directory relative to the root, `.` for the root |
+| `modules[].files` | Number of files, including parts in other directories |
+| `modules[].users` / `modules[].dependencies` | Number of files that depend on it / that it depends on |
+| `modules[].types` / `modules[].abstractTypes` | Number of types / how many of them are abstract |
+| `modules[].instability` / `abstractness` / `distance` | Rounded to 4 decimals, or `null` if there is no value |

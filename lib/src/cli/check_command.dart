@@ -14,6 +14,7 @@ import '../model/measurement.dart';
 import '../model/metric_descriptor.dart';
 import '../model/report.dart';
 import '../render/text.dart';
+import 'output_options.dart';
 import 'project_options.dart';
 import 'root.dart';
 import 'runner.dart';
@@ -44,18 +45,8 @@ final class CheckCommand extends Command<int> {
         help:
             'Skip missing paths, and continue even if there are no files to '
             'measure. Meant for measuring the base commit.',
-      )
-      ..addOption(
-        'format',
-        allowed: ['text', 'json'],
-        defaultsTo: 'text',
-        help: 'Output format.',
-      )
-      ..addOption(
-        'output',
-        abbr: 'o',
-        help: 'File to write the result to. Defaults to stdout.',
       );
+    addOutputOptions(argParser);
   }
 
   final StringSink out;
@@ -110,18 +101,13 @@ final class CheckCommand extends Command<int> {
       ),
       measurements: measurements,
     );
-    _write(
-      args.option('format') == 'json' ? report.encode() : renderText(report),
+    writeResult(
+      text: () => renderText(report),
+      json: report.encode,
+      out: out,
+      cwd: cwd,
     );
     return report.passed ? ExitCodes.passed : ExitCodes.violation;
-  }
-
-  void _write(String text) {
-    if (argResults!.option('output') case final output?) {
-      File(p.join(cwd, output)).writeAsStringSync(text);
-    } else {
-      out.write(text);
-    }
   }
 
   Reference? _readBaseline(String root) {
