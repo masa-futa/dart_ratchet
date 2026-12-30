@@ -1,3 +1,10 @@
-## 0.1.0-dev
+## 0.1.0
 
-- In development.
+First release.
+
+- `check` measures complexity, size, cohesion, and type and null safety, and fails on violations. LCOM4 is disabled by default
+- `baseline` records existing violations, so that only new ones and regressions fail
+- `hotspots` lists complex files that change often
+- `report` combines the results of `check`, `dart analyze` and tests into one Markdown summary
+- `quality.yaml` changes thresholds, metrics and paths. `// quality:ignore <metric> -- <reason>` suppresses one violation
+- The GitHub Action posts one summary comment per pull request, and comments on up to 10 violations that made the check fail
