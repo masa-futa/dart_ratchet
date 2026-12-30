@@ -146,7 +146,7 @@ final class Report {
   final int excludedFiles;
   final int suppressed;
 
-  /// Number of entries that are better than the reference.
+  /// Number of entries that are better than the baseline file. 0 without one.
   final int improved;
   final List<MetricInfo> metrics;
   final List<Suppression> suppressions;
