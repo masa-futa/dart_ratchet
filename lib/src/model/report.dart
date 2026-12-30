@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import '../version.dart';
-import 'failure.dart';
+import 'json.dart';
 import 'measurement.dart';
 import 'metric_descriptor.dart';
 
@@ -76,6 +76,7 @@ final class Report {
     required this.files,
     required this.excludedFiles,
     required this.suppressed,
+    required this.improved,
     required this.metrics,
     required this.suppressions,
     required this.findings,
@@ -83,28 +84,14 @@ final class Report {
     this.toolVersion = packageVersion,
   });
 
-  factory Report.parse(String source, {required String name}) {
-    try {
-      return Report._fromJson(jsonDecode(source) as Map<String, Object?>);
-    } on RatchetException catch (e) {
-      throw RatchetException('$name: ${e.message}');
-    } on FormatException catch (e) {
-      throw RatchetException('$name: JSON として読めません(${e.message})');
-    } on TypeError {
-      // 型の違いはキャストの失敗として現れる。
-      throw RatchetException('$name: dart_ratchet の JSON ではありません');
-    } on ArgumentError {
-      throw RatchetException('$name: 知らない値が含まれています');
-    }
-  }
+  factory Report.parse(String source, {required String name}) => readJson(
+    source,
+    name: name,
+    schemaVersion: schemaVersion,
+    read: Report._fromJson,
+  );
 
   factory Report._fromJson(Map<String, Object?> json) {
-    final version = json['schemaVersion'];
-    if (version != schemaVersion) {
-      throw RatchetException(
-        'schemaVersion $version は読めません(対応: $schemaVersion)',
-      );
-    }
     final summary = json['summary']! as Map<String, Object?>;
     return Report(
       toolVersion:
@@ -112,8 +99,9 @@ final class Report {
       files: summary['files']! as int,
       excludedFiles: summary['excludedFiles']! as int,
       suppressed: summary['suppressed']! as int,
+      improved: summary['improved']! as int,
       metrics: [
-        for (final m in _maps(json['metrics']))
+        for (final m in jsonMaps(json['metrics']))
           MetricInfo(
             id: m['id']! as String,
             label: m['label']! as String,
@@ -124,16 +112,16 @@ final class Report {
           ),
       ],
       suppressions: [
-        for (final s in _maps(json['suppressions']))
+        for (final s in jsonMaps(json['suppressions']))
           Suppression(
             file: s['file']! as String,
             line: s['line']! as int,
-            metrics: _list<String>(s['metrics']),
+            metrics: jsonList<String>(s['metrics']),
             reason: s['reason']! as String,
           ),
       ],
       findings: [
-        for (final f in _maps(json['findings']))
+        for (final f in jsonMaps(json['findings']))
           Finding(
             measurement: _measurementFromJson(f),
             severity: Severity.values.byName(f['severity']! as String),
@@ -146,7 +134,7 @@ final class Report {
           ),
       ],
       measurements: [
-        for (final m in _maps(json['measurements'])) _measurementFromJson(m),
+        for (final m in jsonMaps(json['measurements'])) _measurementFromJson(m),
       ],
     );
   }
@@ -157,6 +145,9 @@ final class Report {
   final int files;
   final int excludedFiles;
   final int suppressed;
+
+  /// 基準より良くなった件数。
+  final int improved;
   final List<MetricInfo> metrics;
   final List<Suppression> suppressions;
   final List<Finding> findings;
@@ -182,6 +173,7 @@ final class Report {
       'errors': errors,
       'warnings': warnings,
       'existing': existing,
+      'improved': improved,
       'files': files,
       'excludedFiles': excludedFiles,
       'suppressed': suppressed,
@@ -238,13 +230,6 @@ Measurement _measurementFromJson(Map<String, Object?> json) => Measurement(
   line: json['line']! as int,
   value: json['value']! as int,
   before: json['before'] as int?,
-  occurrences: _list<int>(json['occurrences']),
-  details: _list<String>(json['details']),
+  occurrences: jsonList<int>(json['occurrences']),
+  details: jsonList<String>(json['details']),
 );
-
-List<T> _list<T>(Object? json) => [
-  for (final item in json! as List<Object?>) item as T,
-];
-
-List<Map<String, Object?>> _maps(Object? json) =>
-    _list<Map<String, Object?>>(json);

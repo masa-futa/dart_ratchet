@@ -1,18 +1,8 @@
+import '../baseline/reference.dart';
 import '../config/config.dart';
 import '../model/measurement.dart';
 import '../model/metric_descriptor.dart';
 import '../model/report.dart';
-
-/// 判定の基準、または「変更前」の値。
-final class Reference {
-  const Reference({required this.metrics, required this.values});
-
-  /// 基準を作ったときに有効だった指標。ほかの指標は「基準がない」とみなす。
-  final Set<String> metrics;
-  final Map<MeasurementKey, int> values;
-
-  int? operator [](MeasurementKey key) => values[key];
-}
 
 /// 計測値を設定と基準に照らして違反を返す。並びは [measurements] のまま。
 List<Finding> evaluate({

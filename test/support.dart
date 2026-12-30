@@ -37,6 +37,8 @@ final class TestProject {
     ..parent.createSync(recursive: true)
     ..writeAsStringSync(content);
 
+  void delete(String path) => File(p.join(root.path, path)).deleteSync();
+
   String read(String path) => File(p.join(root.path, path)).readAsStringSync();
 
   Future<({int code, String out, String err})> run(

@@ -109,6 +109,19 @@ external void f();
     );
   });
 
+  test('無名の extension は型引数の境界でも区別する', () {
+    expect(
+      symbols('''
+extension<T extends num> on List<T> { void m() {} }
+extension<T extends String> on List<T> { void m() {} }
+'''),
+      [
+        'extension<T extends num> on List<T>.m',
+        'extension<T extends String> on List<T>.m',
+      ],
+    );
+  });
+
   test('重なる symbol には出現順に番号を付ける', () {
     expect(
       symbols('''

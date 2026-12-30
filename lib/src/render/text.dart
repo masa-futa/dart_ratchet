@@ -37,5 +37,10 @@ String renderText(Report report) {
       '除外コメント: ${report.suppressions.length}件'
       '(外した計測 ${report.suppressed}件)',
     );
+  if (report.improved > 0) {
+    buffer.writeln(
+      '基準より良くなった項目が ${report.improved}件あります。`dart_ratchet baseline` で基準を更新できます',
+    );
+  }
   return buffer.toString();
 }

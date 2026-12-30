@@ -5,6 +5,8 @@ import 'package:args/command_runner.dart';
 import 'package:path/path.dart' as p;
 
 import '../analysis/metrics/registry.dart';
+import '../analysis/project_analyzer.dart';
+import '../baseline/progress.dart';
 import '../config/config.dart';
 import '../config/config_loader.dart';
 import '../model/failure.dart';
@@ -63,6 +65,21 @@ Config _loadConfig(String root, String cwd, String? explicit) {
     file.readAsStringSync(),
     name: explicit ?? configFileName,
     descriptors: descriptors,
+  );
+}
+
+/// 基準と比べるための、今回の計測の状態。
+CurrentState currentState(String root, Config config, AnalysisResult result) {
+  final measured = result.files.toSet();
+  return CurrentState(
+    metrics: {
+      for (final m in config.metrics)
+        if (m.enabled) m.descriptor.id,
+    },
+    values: {for (final m in result.measurements) m.key: m.value},
+    suppressed: result.suppressedKeys,
+    isOutOfScope: (file) =>
+        !measured.contains(file) && File(p.join(root, file)).existsSync(),
   );
 }
 
