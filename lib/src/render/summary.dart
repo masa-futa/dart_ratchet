@@ -217,11 +217,17 @@ String renderSummary(List<SummaryCheck> checks, {String id = ''}) {
 }
 
 /// 差分の行へのコメント。失敗の原因だけを、全件返す。
-List<Map<String, Object?>> renderAnnotations(Report report) => [
+///
+/// ファイル単位の指標では、どの行が増えた分か分からないので `line` を null にする。
+List<Map<String, Object?>> renderAnnotations(
+  Report report, {
+  String id = '',
+}) => [
   for (final f in blockingFindings(report))
     {
       'path': f.measurement.file,
-      'line': f.measurement.line,
+      'line': f.measurement.symbol.isEmpty ? null : f.measurement.line,
+      'marker': _lineMarker(id, f.measurement),
       'body': [
         if (f.measurement.symbol.isEmpty)
           _describe(report, f)
@@ -233,6 +239,18 @@ List<Map<String, Object?>> renderAnnotations(Report report) => [
       ].join('\n'),
     },
 ];
+
+/// 次の push で同じ指摘を見つけるための目印。行番号は変わるので含めない。
+String _lineMarker(String id, Measurement m) {
+  final key = [
+    if (id.isNotEmpty) id,
+    m.metric,
+    m.file,
+    if (m.symbol.isNotEmpty) m.symbol,
+  ].join(' ');
+  // `--` は、HTML のコメントを途中で閉じうる。
+  return '<!-- dart_ratchet:line ${printable(key).replaceAll('--', '- - ')} -->';
+}
 
 /// 不合格の原因になった違反。
 List<Finding> blockingFindings(Report report) =>

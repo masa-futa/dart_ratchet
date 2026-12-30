@@ -21,6 +21,9 @@ inputs:
   comment:
     description: PR に要約のコメントを投稿するか。`pull-requests:write` の権限が要る。
     default: "true"
+  line-comments:
+    description: 失敗の原因の行に、最大10件のコメントを投稿するか。権限は comment と同じ。
+    default: "true"
 
 outputs:
   passed:
@@ -64,6 +67,17 @@ runs:
         WORKING_DIRECTORY: ${{ inputs.working-directory }}
         PR_NUMBER: ${{ github.event.pull_request.number }}
       run: bash "$GITHUB_ACTION_PATH/action/comment.sh"
+
+    - name: 原因の行に投稿する
+      if: github.event_name == 'pull_request' && inputs.line-comments == 'true'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        ANNOTATIONS: ${{ steps.measure.outputs.annotations }}
+        WORKING_DIRECTORY: ${{ inputs.working-directory }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      run: bash "$GITHUB_ACTION_PATH/action/line_comments.sh"
 
     - name: 合否
       shell: bash

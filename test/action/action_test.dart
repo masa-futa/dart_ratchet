@@ -187,6 +187,102 @@ void main() {
       expect(result.out, contains('::warning title=dart_ratchet::'));
     });
   });
+
+  group('行に投稿する', () {
+    const body = '`f`: 21です';
+    final item = {
+      'path': 'lib/a.dart',
+      'line': 1,
+      'marker': '<!-- m -->',
+      'body': body,
+    };
+
+    test('原因の行に、PR の先頭のコミットで投稿する', () {
+      final result = _lineComments([item]);
+      final (target, sent) = result.calls.single;
+      expect(target, 'POST repos/o/r/pulls/7/comments');
+      expect(sent, {
+        'body': '<!-- m -->\n$body',
+        'path': 'packages/x/lib/a.dart',
+        'line': 1,
+        'side': 'RIGHT',
+        'commit_id': result.head,
+      });
+    });
+
+    test('行を断られたら、ファイルに投稿する', () {
+      final calls = _lineComments([item], rejectsLines: true).calls;
+      expect(calls.map((c) => c.$2['subject_type']), [null, 'file']);
+      expect(calls.last.$2, isNot(contains('line')));
+    });
+
+    test('行のない指標と、マージ結果で行がずれるファイルは、ファイルに投稿する', () {
+      final wholeFile = _lineComments([
+        {...item, 'line': null},
+      ]).calls.single;
+      final moved = _lineComments([item], isMoved: true).calls.single;
+      for (final (_, sent) in [wholeFile, moved]) {
+        expect(sent, containsPair('subject_type', 'file'));
+      }
+    });
+
+    test('前回のコメントは、内容が違うときだけ更新する', () {
+      List<(String, Map<String, Object?>)> calls(String login, String body) =>
+          _lineComments(
+            [item],
+            comments: [
+              {'id': 5, 'login': login, 'body': body},
+            ],
+          ).calls;
+      const bot = 'github-actions[bot]';
+      expect(calls(bot, '<!-- m -->\n$body'), isEmpty);
+      final (target, sent) = calls(bot, '<!-- m -->\n古い').single;
+      expect(target, 'PATCH repos/o/r/pulls/comments/5');
+      expect(sent, {'body': '<!-- m -->\n$body'});
+      expect(calls('someone', '<!-- m -->\n古い').single.$1, startsWith('POST'));
+    });
+
+    test('10件までで、権限がなくても 0 で終わる', () {
+      final items = [
+        for (var i = 0; i < 12; i++) {...item, 'marker': '<!-- $i -->'},
+      ];
+      expect(_lineComments(items).calls, hasLength(10));
+      final denied = _lineComments(items, comments: null);
+      expect(denied.calls, isEmpty);
+      expect(denied.out, contains('::warning title=dart_ratchet::'));
+    });
+  });
+}
+
+/// 偽の `gh` で line_comments.sh を、パッケージ `packages/x` に対して動かす。
+({String out, String head, List<(String, Map<String, Object?>)> calls})
+_lineComments(
+  List<Map<String, Object?>> items, {
+  List<Map<String, Object>>? comments = const [],
+  bool rejectsLines = false,
+  bool isMoved = false,
+}) {
+  final repo = _Repository({'packages/x/lib/a.dart': 'var a;'});
+  if (isMoved) repo.commitToMain({'packages/x/lib/a.dart': '\nvar a;'});
+  repo.pullRequest({'b': ''}, from: isMoved ? 'main~1' : 'main');
+  final directory = _fakeGh(comments: comments, rejectsLines: rejectsLines);
+  final annotations = File(p.join(directory, 'annotations.json'))
+    ..writeAsStringSync(jsonEncode(items));
+  final head = _git(repo.path, ['rev-parse', 'topic']);
+  final out = _run(
+    'bash',
+    [p.absolute('action/line_comments.sh')],
+    directory: repo.path,
+    environment: {
+      'PATH': '$directory:${Platform.environment['PATH']}',
+      'ANNOTATIONS': annotations.path,
+      'WORKING_DIRECTORY': 'packages/x',
+      'PR_NUMBER': '7',
+      'PR_HEAD_SHA': head,
+      'GITHUB_REPOSITORY': 'o/r',
+    },
+  );
+  return (out: out, head: head, calls: _calls(directory));
 }
 
 final class _Repository {
@@ -291,33 +387,7 @@ typedef _Measured = ({
   required List<Map<String, Object>>? comments,
   String? summary,
 }) {
-  final directory = _temporary();
-  final log = File(p.join(directory, 'log'))..createSync();
-  if (comments != null) {
-    // `--paginate` は、ページごとの配列をそのまま並べて出す。
-    File(p.join(directory, 'pages')).writeAsStringSync(
-      [
-        for (final c in comments)
-          jsonEncode([
-            {
-              'id': c['id'],
-              'body': c['body'],
-              'user': {'login': c['login']},
-            },
-          ]),
-        '[]',
-      ].join(),
-    );
-  }
-  final gh = File(p.join(directory, 'gh'))
-    ..writeAsStringSync(r'''
-#!/usr/bin/env bash
-here=$(dirname "$0")
-[[ -f $here/pages ]] || exit 1
-if [[ $2 == --paginate ]]; then cat "$here/pages"; exit; fi
-jq -c --arg target "$3 $4" '{target: $target, body}' >>"$here/log"
-''');
-  _run('chmod', ['+x', gh.path]);
+  final directory = _fakeGh(comments: comments);
   final file = File(p.join(directory, 'summary.md'));
   if (summary != null) file.writeAsStringSync(summary);
   final out = _run(
@@ -335,14 +405,60 @@ jq -c --arg target "$3 $4" '{target: $target, body}' >>"$here/log"
   return (
     out: out,
     calls: [
-      for (final line in log.readAsLinesSync())
-        if (jsonDecode(line) case {
-          'target': final String target,
-          'body': final String body,
-        })
-          (target, body),
+      for (final (target, sent) in _calls(directory))
+        (target, sent['body']! as String),
     ],
   );
+}
+
+/// 偽の `gh` を置いたディレクトリ。[comments] が null なら、API がすべて失敗する。
+String _fakeGh({
+  required List<Map<String, Object>>? comments,
+  bool rejectsLines = false,
+}) {
+  final directory = _temporary();
+  if (comments != null) {
+    // `--paginate` は、ページごとの配列をそのまま並べて出す。
+    File(p.join(directory, 'pages')).writeAsStringSync(
+      [
+        for (final c in comments)
+          jsonEncode([
+            {
+              'id': c['id'],
+              'body': c['body'],
+              'user': {'login': c['login']},
+            },
+          ]),
+        '[]',
+      ].join(),
+    );
+  }
+  final gh = File(p.join(directory, 'gh'))
+    ..writeAsStringSync('''
+#!/usr/bin/env bash
+here=\$(dirname "\$0")
+[[ -f \$here/pages ]] || exit 1
+if [[ \$2 == --paginate ]]; then cat "\$here/pages"; exit; fi
+sent=\$(jq -c --arg target "\$3 \$4" '{target: \$target, sent: .}')
+echo "\$sent" >>"\$here/log"
+if $rejectsLines && [[ \$sent == *'"line":'* ]]; then exit 1; fi
+''');
+  _run('chmod', ['+x', gh.path]);
+  return directory;
+}
+
+/// 偽の `gh` が受け取った、メソッドと URL と本文。
+List<(String, Map<String, Object?>)> _calls(String directory) {
+  final log = File(p.join(directory, 'log'));
+  if (!log.existsSync()) return const [];
+  return [
+    for (final line in log.readAsLinesSync())
+      if (jsonDecode(line) case {
+        'target': final String target,
+        'sent': final Map<String, Object?> sent,
+      })
+        (target, sent),
+  ];
 }
 
 String _temporary() {

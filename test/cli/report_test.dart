@@ -66,6 +66,9 @@ void main() {
         'body':
             '`CartNotifier.applyCoupon`: '
             '循環的複雑度が18です(12 → 18、上限 15)',
+        'marker':
+            '<!-- dart_ratchet:line cyclomatic-complexity '
+            'lib/cart_notifier.dart CartNotifier.applyCoupon -->',
       },
     ]);
   });

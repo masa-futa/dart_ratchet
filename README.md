@@ -38,6 +38,7 @@ jobs:
 | `working-directory` | `.` | 計測するパッケージの場所 |
 | `analyze` / `tests` / `arch-tests` | なし | 各ツールの出力ファイル。`working-directory` からの相対パス。省くと表に出ない |
 | `comment` | `true` | PR に要約を投稿するか |
+| `line-comments` | `true` | 失敗の原因の行に、最大10件のコメントを投稿するか |
 
 出力は `passed`(合格なら `true`)と `report`(`check` の JSON の場所)です。Dart 3.13 以上が要ります。
 

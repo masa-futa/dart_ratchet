@@ -10,6 +10,7 @@ report=$work/report.json
   echo 'code=2'
   echo "summary=$summary"
   echo "report=$report"
+  echo "annotations=$work/annotations.json"
 } >>"$GITHUB_OUTPUT"
 
 # git が作る一時的なチェックアウトの後始末。
