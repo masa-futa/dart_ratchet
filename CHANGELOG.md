@@ -2,7 +2,7 @@
 
 First release.
 
-- `check` measures complexity, size, cohesion, and type and null safety, and fails on violations. LCOM4 is disabled by default
+- `check` measures complexity, size, cohesion, and type and null safety, and fails on violations with severity `error` (by default, complexity and nesting). The other metrics only warn, and LCOM4 is disabled by default
 - `baseline` records existing violations, so that only new ones and regressions fail
 - `hotspots` lists complex files that change often
 - `report` combines the results of `check`, `dart analyze` and tests into one Markdown summary

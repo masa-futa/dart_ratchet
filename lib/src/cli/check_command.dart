@@ -66,7 +66,7 @@ final class CheckCommand extends Command<int> {
 
   @override
   String get description =>
-      'Measure code quality. Exits with code 1 if there are violations.';
+      'Measure code quality. Exits with code 1 if the check fails.';
 
   @override
   String get invocation => 'dart_ratchet check [paths]';
