@@ -88,15 +88,15 @@ The `modules` command shows instability (I), abstractness (A) and the distance f
 | --- | --- |
 | 20 at random out of 57 with D ≥ 0.7 | 2 (10%) |
 | The top 3 or 4 of each repository, in the order `modules` uses (20) | 12 (60%) |
-| At random from the rest (17) | 2 (12%) |
+| At random from the rest (15) | 2 (13%) |
 
-The last two groups were mixed, without telling the reviewer which was which. The samples are small, and the share differed by repository: 4 of 4 in scenario_patrol and riverpod, none of 3 in flutter/samples.
+The first group and its judgments are summarized in [issue 31](https://github.com/masa-futa/dart_ratchet/issues/31#issuecomment-8221451613). The last two groups were mixed, without telling the reviewer which was which. The samples are small, and the share differed by repository: 4 of 4 in scenario_patrol and riverpod, none of 3 in flutter/samples.
 
 - **D is shown but does not affect the order.** 262 of the 357 modules with types have no abstract type, so D is usually 1 − I. Small parts used from one place get D = 1.0. In the 2 that were worth considering, the reason was not a lack of abstraction
 - **Users × dependencies decides the order.** Most of the reasons were directories that depend on each other, often because of one misplaced constant or helper. The command does not detect such cycles itself
 - **A module is a directory.** Using the top-level directories below `lib/src` instead gave similar numbers (51 instead of 57 with D ≥ 0.7) but needs an assumption about the layout
 
-The rules changed while we measured. The 57 modules come from a prototype that counted a file that re-exports as an ordinary file. Such files then filled the top of the list (8 of the first 20), so `modules` looks through them. Following every export credited unused files too, so only names that the user's code contains count. The 20 at the top are those of the final rules. 9 of them had already been judged in the prototype's list, and those judgments were kept.
+The rules changed while we measured. The 57 modules come from a prototype that counted a file that re-exports as an ordinary file. Such files then filled the top of the list (8 of the first 20), so `modules` looks through them. Following every export credited unused files too, so only names that the user's code contains count. The 20 at the top are those of the final rules. 9 of them had already been judged in the prototype's list, and those judgments were kept. 2 more modules drawn at random are left out, because they only re-export and the final rules do not list them.
 
 <details><summary>The 20 modules at the top</summary>
 

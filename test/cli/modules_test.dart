@@ -225,7 +225,7 @@ void f() {}
       ('an old typedef', 'typedef void use();'),
       ('a getter', 'int get use => 1;'),
       ('a variable', 'const x = 1, use = 1;'),
-      ('a member of an extension', 'extension on int { void use() {} }'),
+      ('a member of an extension', 'extension E on int { void use() {} }'),
     ]) {
       test('recognize the use of $kind', () async {
         expect(
@@ -249,6 +249,84 @@ void f() {}
         {'lib/b': (0, 0)},
       );
     });
+
+    for (final code in [
+      '/// Comment.\nvoid a() => use();\n',
+      '/// Comment.\n@use\nvoid a() {}\n',
+      '@use\n/// Comment.\nvoid a() {}\n',
+      'void b() {}\n/** Comment. */\nclass A extends use {}\n',
+    ]) {
+      test('recognize the use in ${jsonEncode(code)}', () async {
+        expect(
+          await _modules({
+            'lib/a/a.dart': "import '../b.dart';\n$code",
+            'lib/b.dart': "export 'c/c.dart';\n",
+            'lib/c/c.dart': 'class use {}\n',
+          }),
+          {'lib/c': (1, 0), 'lib/a': (0, 1)},
+        );
+      });
+    }
+
+    test('lead on through files that also have declarations', () async {
+      expect(
+        await _modules({
+          'lib/a/a.dart': source,
+          'lib/b.dart': "export 'm/m.dart';\n",
+          'lib/m/m.dart': "export '../c/c.dart';\nconst version = 1;\n",
+          'lib/c/c.dart': 'void use() {}\n',
+        }),
+        {'lib/c': (2, 0), 'lib/a': (0, 1), 'lib/m': (0, 1)},
+      );
+    });
+
+    test('are a dependency of a file that exports them', () async {
+      for (final (show, d) in [('', 1), (' show use', 0)]) {
+        expect(
+          await _modules({
+            'lib/a/a.dart': "export '../b.dart'$show;\nclass A {}\n",
+            'lib/b.dart': "export 'c/c.dart';\nexport 'd/d.dart';\n",
+            'lib/c/c.dart': 'void use() {}\n',
+            'lib/d/d.dart': 'void other() {}\n',
+          }),
+          {'lib/c': (1, 0), 'lib/d': (d, 0), 'lib/a': (0, 1)},
+        );
+      }
+    });
+
+    test('recognize names declared in a generated part', () async {
+      expect(
+        await _modules({
+          'lib/a/a.dart': source,
+          'lib/b.dart': "export 'c/c.dart';\n",
+          'lib/c/c.dart': "part 'c.g.dart';\npart 'bad.g.dart';\n",
+          'lib/c/c.g.dart': "part of 'c.dart';\nvoid use() {}\n",
+          'lib/c/bad.g.dart': 'void f( {}\n',
+        }),
+        {'lib/c': (1, 0), 'lib/a': (0, 1)},
+      );
+    });
+
+    for (final (reason, import, declaration) in [
+      ('is private', '', 'void _own() {}'),
+      ('is in an unnamed extension', '', 'extension on int { void use() {} }'),
+      ('is in a private one', '', 'extension _E on int { void use() {} }'),
+      ('is only hidden', ' hide other', 'void other() {}'),
+      ('is only a keyword', ' show none', 'void show() {}'),
+    ]) {
+      test('do not count a name that $reason', () async {
+        expect(
+          await _modules({
+            'lib/a/a.dart':
+                "import '../b.dart'$import;\n"
+                'void a() { use(); _own(); }\nvoid _own() {}\n',
+            'lib/b.dart': "export 'c/c.dart';\n",
+            'lib/c/c.dart': '$declaration\n',
+          }),
+          {'lib/a': (0, 0), 'lib/c': (0, 0)},
+        );
+      });
+    }
 
     test(
       'empty files and files with declarations are not among them',
@@ -321,6 +399,13 @@ void f() {}
           'packages/broken/lib': (0, 0),
         },
       );
+    });
+
+    test('ignore a pubspec that is not valid UTF-8', () async {
+      final project = TestProject({'lib/a.dart': 'void a() {}\n'});
+      File(p.join(project.root.path, 'pubspec.yaml')).writeAsBytesSync([255]);
+      expect((await project.run(['modules'])).code, 0);
+      expect((await project.run(['check'])).code, 0);
     });
 
     test('prefer the own package if several share a name', () async {

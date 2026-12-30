@@ -70,14 +70,9 @@ final class Module {
     final module = graph.moduleOf(file.path);
     (members[module] ??= []).add(file);
     if (file.isReExportOnly) continue;
-    for (final target in graph.targets(file, [
-      ...file.imports,
-      ...file.exports,
-    ])) {
-      final reached = {
-        for (final path in graph.follow(target, from: file.path))
-          graph.moduleOf(path),
-      }..remove(module);
+    for (final MapEntry(key: target, value: reachedFiles)
+        in graph.dependenciesOf(file).entries) {
+      final reached = reachedFiles.map(graph.moduleOf).toSet()..remove(module);
       if (reached.isEmpty) continue;
       (dependencies[module] ??= {}).add(target);
       for (final other in reached) {
@@ -125,6 +120,9 @@ final class _Graph {
   final _declaredNames = <String, Set<String>>{};
   final _usedNames = <String, Set<String>>{};
 
+  /// The files behind each one that only re-exports.
+  final _behind = <String, Set<String>>{};
+
   /// A part belongs to the module of its library, wherever the part is.
   String moduleOf(String path) => p.posix.dirname(_libraryOf(path));
 
@@ -145,25 +143,49 @@ final class _Graph {
         path,
   };
 
-  /// [path] itself or, if it only re-exports, the files behind it that declare
-  /// a name [from] uses.
-  Set<String> follow(String path, {required String from}) {
-    if (!_files[path]!.isReExportOnly) return {path};
-    final used = _usedNames[_libraryOf(from)]!;
-    final reached = <String>{};
-    final seen = <String>{};
-    void visit(String path) {
-      if (!seen.add(path)) return;
-      final file = _files[path]!;
-      if (file.isReExportOnly) {
-        targets(file, file.exports).forEach(visit);
-      } else if (_declaredNames[path]?.any(used.contains) ?? false) {
-        reached.add(path);
+  /// The files that [file] imports or exports, each with the files it depends
+  /// on through it.
+  Map<String, Set<String>> dependenciesOf(FileStructure file) {
+    final dependencies = <String, Set<String>>{};
+    void add(String uri, Set<String>? names) {
+      for (final target in targets(file, [uri])) {
+        (dependencies[target] ??= {}).addAll(_follow(target, names));
       }
     }
 
-    visit(path);
-    return reached;
+    final used = _usedNames[_libraryOf(file.path)];
+    for (final uri in file.imports) {
+      add(uri, used);
+    }
+    for (final (:uri, :shown) in file.exports) {
+      add(uri, shown);
+    }
+    return dependencies;
+  }
+
+  /// [path] itself or, if it only re-exports, the files behind it that declare
+  /// one of [names]. All of them if [names] is null.
+  Iterable<String> _follow(String path, Set<String>? names) {
+    if (!_files[path]!.isReExportOnly) return [path];
+    final behind = _behind[path] ??= _filesBehind(path);
+    if (names == null) return behind;
+    return behind.where(
+      (file) => _declaredNames[file]?.any(names.contains) ?? false,
+    );
+  }
+
+  /// The files with declarations that [path] exports, through any number of
+  /// other files.
+  Set<String> _filesBehind(String path) {
+    final seen = {path};
+    final pending = [path];
+    while (pending.isNotEmpty) {
+      final file = _files[pending.removeLast()]!;
+      pending.addAll(
+        targets(file, [for (final e in file.exports) e.uri]).where(seen.add),
+      );
+    }
+    return seen..removeWhere((path) => _files[path]!.isReExportOnly);
   }
 
   String? _resolve(String from, String text) {

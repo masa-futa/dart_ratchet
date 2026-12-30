@@ -1,6 +1,7 @@
 import 'package:args/command_runner.dart';
 
 import '../analysis/packages.dart';
+import '../analysis/parser.dart';
 import '../analysis/project_analyzer.dart';
 import '../analysis/structure.dart';
 import '../model/file_structure.dart';
@@ -53,10 +54,17 @@ final class ModulesCommand extends Command<int> {
       onSource: (source) => files.add(readStructure(source)),
     );
     final packages = Packages(project.root, result.files);
-    final (:modules, :reExportOnly) = collectModules(
-      files,
-      findPackage: packages.find,
-    );
+    final measured = result.files.toSet();
+    final versions = LanguageVersions();
+    final (:modules, :reExportOnly) = collectModules([
+      for (final file in files)
+        addUnmeasuredParts(
+          file,
+          root: project.root,
+          measured: measured,
+          versions: versions,
+        ),
+    ], findPackage: packages.find);
     final report = ModulesReport(
       files: result.files.length,
       excludedFiles: result.excludedFiles,

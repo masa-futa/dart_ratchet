@@ -78,7 +78,7 @@ LCOM4 connects methods that use the same field and methods that call each other,
 
 - **Module**: a directory that directly contains measured files, `.` for the root. Subdirectories are separate modules. A part belongs to the module of its library, even from another directory
 - **Dependency**: an `import` or `export` of a measured file in another module, including every branch of a conditional one. `part`, `dart:` libraries, packages outside the root and files that are not measured do not count
-- **Re-export-only file**: a file with no declarations, at least one `export`, and no directives other than `library`, `import` and `export`. Whoever depends on it depends on the files behind it that declare a name the user's code contains, through any number of such files. It is not a user itself. Modules made only of such files are not listed, only counted
+- **Re-export-only file**: a file with no declarations, at least one `export`, and no directives other than `library`, `import` and `export`. Whoever imports it depends on the files behind it, through any number of exports, that declare a public name the importing code contains. Names declared in a generated part count too. Whoever exports it depends on every file behind it, or on those that declare a name in its `show`. It is not a user itself. Modules made only of such files are not listed, only counted
 - `package:` URIs lead to `lib` of the package with that name, among the `pubspec.yaml` files between the measured files and the root. If several share the name, the package that contains the importing file is used; otherwise the dependency does not count. A `pubspec.yaml` that is broken or has no name is ignored
 
 | Value | Definition |
@@ -91,7 +91,7 @@ LCOM4 connects methods that use the same field and methods that call each other,
 
 - A ratio without a value is shown as `n/a`, and as `null` in JSON: I if there are neither users nor dependencies, A if there are no types, D if either is missing
 - The order is users × dependencies, then users, both from the highest, then path. The ratios do not affect it, because [a high D rarely pointed at a problem](calibration.md#evaluating-the-dependency-values)
-- **Limits**: names are compared as text, so a user may be counted for an unrelated declaration with the same name. Operators of an extension are not recognized. In Dart every class can be implemented, so A is lower than how replaceable the code really is
+- **Limits**: names are compared as text, so a user may be counted for an unrelated declaration with the same name. The operators of an extension, and names behind a `show` or `hide` inside a re-export-only file, are not checked. In Dart every class can be implemented, so A is lower than how replaceable the code really is
 - The scope is `paths` and `exclude` from the configuration. Suppression comments have no effect
 - The exit code is 0. It is 2 for errors, such as a configuration or syntax error
 

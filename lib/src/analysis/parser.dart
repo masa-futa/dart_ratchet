@@ -71,6 +71,8 @@ final class LanguageVersions {
     } on FormatException {
       // Reporting a broken pubspec is pub's job. Continue with the latest
       // grammar.
+    } on FileSystemException {
+      // The same goes for one that is not valid UTF-8.
     }
     return null;
   }

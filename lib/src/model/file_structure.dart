@@ -1,3 +1,6 @@
+/// A URI, and the names in its `show`. Null if it passes on every name.
+typedef Export = ({String uri, Set<String>? shown});
+
 /// What the dependencies between modules are computed from.
 final class FileStructure {
   const FileStructure({
@@ -18,7 +21,7 @@ final class FileStructure {
 
   /// URIs as written, including every branch of a conditional one.
   final List<String> imports;
-  final List<String> exports;
+  final List<Export> exports;
   final List<String> parts;
 
   /// Whether it has a `part of` directive.
@@ -27,10 +30,11 @@ final class FileStructure {
   /// Whether it only passes on the declarations of other files.
   final bool isReExportOnly;
 
-  /// Names of the top-level declarations and of the members of extensions.
+  /// Public names of the top-level declarations and of the members of
+  /// extensions.
   final Set<String> declaredNames;
 
-  /// Every identifier in the code.
+  /// Every identifier in the declarations, and the names in each `show`.
   final Set<String> usedNames;
 
   /// Number of classes, mixins, enums and extension types.
@@ -38,4 +42,17 @@ final class FileStructure {
 
   /// How many of [types] are `abstract` or `sealed` classes.
   final int abstractTypes;
+
+  FileStructure withDeclaredNames(Set<String> names) => FileStructure(
+    path: path,
+    imports: imports,
+    exports: exports,
+    parts: parts,
+    isPart: isPart,
+    isReExportOnly: isReExportOnly,
+    declaredNames: {...declaredNames, ...names},
+    usedNames: usedNames,
+    types: types,
+    abstractTypes: abstractTypes,
+  );
 }

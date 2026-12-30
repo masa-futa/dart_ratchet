@@ -49,6 +49,8 @@ final class Packages {
       }
     } on FormatException {
       // Reporting a broken pubspec is pub's job.
+    } on FileSystemException {
+      // Nor does it have to be valid UTF-8.
     }
     return null;
   }
