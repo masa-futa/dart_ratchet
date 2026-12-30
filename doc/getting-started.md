@@ -5,7 +5,7 @@ You need Dart 3.13 or later. The `pubspec.yaml` of the project you measure does 
 ## 1. Install and measure
 
 ```console
-$ dart pub global activate --source git https://github.com/masa-futa/dart_ratchet.git
+$ dart pub global activate --source git https://github.com/masa-futa/dart_ratchet.git --git-ref v0.1.0
 $ cd <directory containing pubspec.yaml>
 $ dart_ratchet check
 ```
@@ -44,7 +44,7 @@ jobs:
         working-directory: ${{ matrix.package }}
     # runs-on and the other steps are the same as in the README
     steps:
-      - uses: masa-futa/dart_ratchet@main
+      - uses: masa-futa/dart_ratchet@v0.1.0
         with:
           working-directory: ${{ matrix.package }}
           analyze: analyze.json
