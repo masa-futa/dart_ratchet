@@ -13,7 +13,7 @@ void main() {
     final result = await project.run(['check']);
     expect(result.code, 0);
     expect(result.out, contains('警告 lib/a.dart:1 f: 引数の数 6、上限 5'));
-    expect(result.out, contains('無効な指標: なし / 除外コメント: 0件(外した計測 0件)'));
+    expect(result.out, contains('無効な指標: lcom4 / 除外コメント: 0件(外した計測 0件)'));
   });
 
   test('構文エラー、使い方の誤り、無いパス、ルートの外は 2', () async {

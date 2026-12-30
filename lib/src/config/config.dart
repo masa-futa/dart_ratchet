@@ -12,7 +12,7 @@ final class MetricSettings {
   });
 
   MetricSettings.defaults(this.descriptor)
-    : enabled = true,
+    : enabled = descriptor.enabledByDefault,
       severity = descriptor.severity,
       threshold = descriptor.threshold,
       options = descriptor.options;

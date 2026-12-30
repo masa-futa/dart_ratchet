@@ -17,6 +17,7 @@ final class MetricDescriptor {
     required this.kind,
     required this.severity,
     this.threshold,
+    this.enabledByDefault = true,
     this.options = const {},
   });
 
@@ -27,6 +28,9 @@ final class MetricDescriptor {
 
   /// [MetricKind.threshold] の指標だけが持つ。
   final int? threshold;
+
+  /// false なら、設定に書くか `--only` で選んだときだけ測る。
+  final bool enabledByDefault;
 
   /// 指標に固有の設定の名前と既定値。値はすべて文字列のリスト。
   final Map<String, List<String>> options;

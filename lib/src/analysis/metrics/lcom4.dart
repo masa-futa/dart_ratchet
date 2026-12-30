@@ -20,6 +20,8 @@ final class Lcom4 implements Metric {
     kind: MetricKind.threshold,
     severity: Severity.warning,
     threshold: 1,
+    // 実測で的外れな警告が多かった(docs/calibration.md)。
+    enabledByDefault: false,
     options: {
       _ignoreExtends: ['StatelessWidget'],
       _sharedFields: ['state'],
