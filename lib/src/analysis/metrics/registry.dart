@@ -1,6 +1,7 @@
 import '../metric.dart';
 import 'cyclomatic_complexity.dart';
 import 'function_lines.dart';
+import 'ignore_comment.dart';
 import 'lcom4.dart';
 import 'max_nesting.dart';
 import 'parameter_count.dart';
@@ -15,5 +16,6 @@ const List<Metric> allMetrics = [
   NullAssertion(),
   TypeCast(),
   ExplicitDynamic(),
+  IgnoreComment(),
   Lcom4(),
 ];

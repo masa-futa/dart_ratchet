@@ -1,3 +1,7 @@
+## Unreleased
+
+- `ignore-comment` warns when more diagnostics are silenced with `// ignore:` or `// ignore_for_file:`. It is disabled by default; write `ignore-comment: true` under `metrics` in `quality.yaml` to use it
+
 ## 0.2.0
 
 - `modules` lists the directories that many files use and that depend on many files, with their instability, abstractness and distance from the main sequence. It does not affect the verdict

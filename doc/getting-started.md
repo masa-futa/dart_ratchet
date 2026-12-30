@@ -74,6 +74,10 @@ metrics:
   lcom4: true
 ```
 
+`lcom4` and `ignore-comment` are disabled by default, because many of their warnings miss the mark ([measurements](calibration.md)). Turn on `ignore-comment` if your team reviews every `// ignore:`.
+
+If you have a baseline file, a metric that tracks increases reports nothing until you run `dart_ratchet baseline` again. That also accepts everything else that got worse, so do it from the main branch, in its own pull request.
+
 The metrics and their defaults are in [section 2 of the specification](specification.md#2-metrics), and the syntax is in [section 3](specification.md#3-configuration-qualityyaml).
 
 To suppress a single violation, write a comment in the code with a reason. The number of suppressions is always shown.

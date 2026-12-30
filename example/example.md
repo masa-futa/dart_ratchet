@@ -30,7 +30,7 @@ Recorded 1 entry in quality_baseline.json (1 added or loosened, 0 improved or re
 
 $ dart_ratchet check
 Passed: 0 errors, 0 warnings, 1 existing violation
-Measured 1 file (0 excluded) / Disabled metrics: lcom4 / Suppression comments: 0 (0 measurements suppressed)
+Measured 1 file (0 excluded) / Disabled metrics: ignore-comment, lcom4 / Suppression comments: 0 (0 measurements suppressed)
 ```
 
 Then someone adds `if (country == 'US' && express) return 6000;` before the last line. The function got worse, so the check fails with exit code 1.
@@ -40,7 +40,7 @@ $ dart_ratchet check
 error lib/shipping.dart:1 shippingFee: Cyclomatic complexity 8, limit 5, reference 6 [cyclomatic-complexity]
 
 Failed: 1 error, 0 warnings, 0 existing violations
-Measured 1 file (0 excluded) / Disabled metrics: lcom4 / Suppression comments: 0 (0 measurements suppressed)
+Measured 1 file (0 excluded) / Disabled metrics: ignore-comment, lcom4 / Suppression comments: 0 (0 measurements suppressed)
 ```
 
 To run this on pull requests, see [the GitHub Action](https://github.com/masa-futa/dart_ratchet#github-action).

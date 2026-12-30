@@ -23,7 +23,7 @@ Sample: [test/fixtures/report.json](../test/fixtures/report.json)
 | Field | Description | findings | measurements |
 | --- | --- | --- | --- |
 | `metric` / `file` / `symbol` | The matching key. `symbol` is empty for per-file metrics | Yes | Yes |
-| `line` | Line of the declaration's name. For per-file metrics, the first occurrence | Yes | Yes |
+| `line` | Line of the declaration's name. For per-file metrics, the first occurrence. For `ignore-comment`, occurrences are on the line of code the comment belongs to | Yes | Yes |
 | `value` | Current value | Yes | Yes |
 | `before` | Value at the base commit, or `null` if unknown | Yes | Yes |
 | `occurrences` | Lines where a per-file metric occurs | Yes | Yes |
