@@ -36,7 +36,7 @@ final class Project {
   final Config config;
 
   /// 設定の `paths`、なければある方の `lib` と `bin`。
-  List<String> defaultPaths() {
+  List<String> defaultPaths({bool allowEmpty = false}) {
     if (config.paths case final paths?) {
       return [for (final path in paths) p.normalize(p.join(root, path))];
     }
@@ -44,7 +44,7 @@ final class Project {
       for (final name in ['lib', 'bin'])
         if (Directory(p.join(root, name)).existsSync()) p.join(root, name),
     ];
-    if (found.isEmpty) {
+    if (found.isEmpty && !allowEmpty) {
       throw const RatchetException('lib と bin がありません。計測するパスを指定してください');
     }
     return found;

@@ -9,6 +9,7 @@ import '../git/history.dart';
 import '../model/hotspots.dart';
 import '../model/measurement.dart';
 import '../render/hotspots_text.dart';
+import '../render/printable.dart';
 import 'project_options.dart';
 import 'runner.dart';
 
@@ -92,7 +93,7 @@ final class HotspotsCommand extends Command<int> {
     final rest = missing.length > 3 ? ' ほか${missing.length - 3}件' : '';
     err.writeln(
       '注意: Git の記録に同じ名前がないため、数えていないファイルがあります: '
-      '${missing.take(3).join(', ')}$rest',
+      '${missing.take(3).map(printable).join(', ')}$rest',
     );
   }
 

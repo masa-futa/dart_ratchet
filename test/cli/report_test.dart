@@ -75,7 +75,7 @@ void main() {
     final result = await project.run(['report', '--input=r.json']);
     expect(result.code, 0);
     expect(result.out, '''
-$summaryMarker
+${summaryMarker('')}
 ## ✅ 品質チェック: 問題ありません
 
 | チェック | 結果 | 詳細 |
@@ -146,7 +146,7 @@ $summaryMarker
       expect(result.code, 2, reason: '$option $source');
       expect(result.err, contains('--$option x: '));
       expect(result.err, isNot(contains('内部エラー')));
-      expect(result.out, startsWith('$summaryMarker\n'));
+      expect(result.out, startsWith('${summaryMarker('')}\n'));
       expect(result.out, contains('| $name | ❌ | 結果を読めませんでした |'));
       expect(result.out, contains('### 修正が必要'));
     }

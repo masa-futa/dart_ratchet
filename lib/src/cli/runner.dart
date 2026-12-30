@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:args/command_runner.dart';
 
 import '../model/failure.dart';
+import '../render/printable.dart';
 import '../version.dart';
 import 'baseline_command.dart';
 import 'check_command.dart';
@@ -34,9 +35,9 @@ Future<int> runCli(
   } on UsageException catch (e) {
     err.writeln(e);
   } on RatchetException catch (e) {
-    err.writeln('エラー: ${e.message}');
+    err.writeln('エラー: ${printable(e.message)}');
   } on FileSystemException catch (e) {
-    err.writeln('エラー: ${e.path ?? ''}: ${e.message}');
+    err.writeln('エラー: ${printable('${e.path ?? ''}: ${e.message}')}');
   } catch (e, stackTrace) {
     // 想定外の落ち方でも「違反あり」と区別できるようにする。
     err.writeln('内部エラー: $e\n$stackTrace');

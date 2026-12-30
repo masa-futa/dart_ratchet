@@ -1,11 +1,12 @@
 import '../model/hotspots.dart';
+import 'printable.dart';
 
 /// 人が読むテキスト。
 String renderHotspots(HotspotsReport report) {
   final buffer = StringBuffer();
   for (final (index, h) in report.hotspots.indexed) {
     buffer.writeln(
-      '${index + 1}. ${h.file}: 得点 ${h.score}'
+      '${index + 1}. ${printable(h.file)}: 得点 ${h.score}'
       '(変更 ${h.changes}回 × 複雑度の合計 ${h.complexity})',
     );
   }
