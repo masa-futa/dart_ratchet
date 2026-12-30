@@ -49,6 +49,9 @@
 同じフィールドを使うメソッドと、互いに呼び合うメソッドをつなぎ、分かれた塊の数を数えます。
 
 - class と mixin が対象。コンストラクタ、static メソッド、抽象メソッドは数えない
+- フィールドは、static でないものと、primary constructor の `final` か `var` の付いた引数
+- `x` と `this.x` の形だけを自分のメンバーの使用とみなす。引数やローカル変数に隠れた `x`、`other.x`、`super.x` は含めない
+- 名前が同じ getter と setter、フィールドとその setter は1つとみなす
 - `StatelessWidget` の継承、データクラス、フィールドのないクラス、生成コードは対象外
 - データクラス: インスタンスメソッドが `==`、`hashCode`、`toString`、`copyWith`、`toJson`、`props` だけのクラス。これらはほかのクラスでも数えない
 - 構文解析だけでは継承元のフィールドが見えない。`shared-fields` に書いた名前(`state` など)はフィールドとして扱う
