@@ -265,6 +265,20 @@ Measured 7 files (1 excluded) / 2 cycles
       },
     );
 
+    test('is not a class that shares its name with a used extension', () async {
+      expect(
+        await _dependencies({
+          'lib/a.dart':
+              "import 'b.dart';\nimport 'c.dart';\n"
+              'class A { final x = 1.twice; }\n',
+          'lib/b.dart': "import 'a.dart';\nclass Twice { A? a; }\n",
+          'lib/c.dart':
+              'extension Twice on int { int get twice => this * 2; }\n',
+        }),
+        isEmpty,
+      );
+    });
+
     test('needs the prefix of its own import', () async {
       expect(
         await _dependencies({

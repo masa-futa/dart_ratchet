@@ -120,6 +120,8 @@ final class FileGraph {
         _declaring(target, names).forEach((declaring, found) {
           if (declaring == library.path) return;
           final signs = _signs(library.path, link.prefix, declaring, found);
+          // Another declaration can share its name with a used extension.
+          if (signs.isEmpty) return;
           (uses[declaring] ??= {}).addAll(signs);
         });
       }
