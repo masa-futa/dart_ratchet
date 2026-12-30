@@ -36,18 +36,21 @@ final class AnalysisResult {
 
 /// [paths] の Dart ファイルを測る。[root] と [paths] は絶対パス。
 ///
+/// [useSuppressions] が false なら除外コメントを読まず、書き損じも断らない。
+///
 /// [allowEmpty] なら、ないパスを飛ばし、0ファイルでも続ける。
 AnalysisResult analyzeProject({
   required String root,
   required List<String> paths,
   required Config config,
+  bool useSuppressions = true,
   bool allowEmpty = false,
 }) {
   final excludes = [
     for (final pattern in config.exclude) Glob(pattern, context: p.posix),
   ];
   final versions = LanguageVersions();
-  final collector = _Collector(config);
+  final collector = _Collector(config, useSuppressions: useSuppressions);
   final files = <String>[];
   var excluded = 0;
   for (final (absolute, relative) in _dartFiles(root, [
@@ -90,13 +93,14 @@ bool _exists(String path) =>
 
 /// ファイルごとの計測を集める。
 final class _Collector {
-  _Collector(Config config)
+  _Collector(Config config, {required this.useSuppressions})
     : _knownMetrics = {for (final m in config.metrics) m.descriptor.id},
       _settings = {
         for (final m in config.metrics)
           if (m.enabled) m.descriptor.id: m,
       };
 
+  final bool useSuppressions;
   final Set<String> _knownMetrics;
   final Map<String, MetricSettings> _settings;
   final measurements = <Measurement>[];
@@ -105,7 +109,9 @@ final class _Collector {
   int suppressed = 0;
 
   void add(SourceFile source) {
-    final comments = parseSuppressions(source, _knownMetrics);
+    final comments = useSuppressions
+        ? parseSuppressions(source, _knownMetrics)
+        : const <SuppressionComment>[];
     suppressions.addAll([for (final c in comments) c.suppression]);
     for (final metric in allMetrics) {
       final id = metric.descriptor.id;

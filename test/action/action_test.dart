@@ -267,9 +267,29 @@ void main() {
     });
 
     test('行を断られたら、ファイルに投稿する', () {
-      final calls = _lineComments([item], rejectsLines: true).calls;
+      final calls = _lineComments([item], rejectsLines: '422').calls;
       expect(calls.map((c) => c.$2['subject_type']), [null, 'file']);
       expect(calls.last.$2, isNot(contains('line')));
+    });
+
+    test('権限や回数の制限なら、続けずにやめる', () {
+      final other = {...item, 'marker': '<!-- n -->'};
+      final result = _lineComments([item, other], rejectsLines: '403');
+      expect(result.calls, hasLength(1));
+      expect(result.out, contains('HTTP 403'));
+    });
+
+    test('PR で変わっていないファイルは、件数に入れない', () {
+      final calls = _lineComments([
+        for (var i = 0; i < 10; i++) {...item, 'path': 'lib/$i.dart'},
+        item,
+      ]).calls;
+      expect(calls.single.$2, containsPair('path', 'packages/x/lib/a.dart'));
+    });
+
+    test('HEAD だけの clone でも、行に投稿する', () {
+      final calls = _lineComments([item], depth: 1).calls;
+      expect(calls.single.$2, containsPair('line', 1));
     });
 
     test('行のない指標と、マージ結果で行がずれるファイルは、ファイルに投稿する', () {
@@ -315,8 +335,9 @@ void main() {
 _lineComments(
   List<Map<String, Object?>> items, {
   List<Map<String, Object>>? comments = const [],
-  bool rejectsLines = false,
+  String rejectsLines = '',
   bool isMoved = false,
+  int? depth,
 }) {
   final repo = _Repository({'packages/x/lib/a.dart': 'var a;'});
   if (isMoved) repo.commitToMain({'packages/x/lib/a.dart': '\nvar a;'});
@@ -325,11 +346,15 @@ _lineComments(
   final annotations = File(p.join(directory, 'annotations.json'))
     ..writeAsStringSync(jsonEncode(items));
   final head = _git(repo.path, ['rev-parse', 'topic']);
+  final checkout = depth == null
+      ? repo.path
+      : _clone(repo.path, 'merged', depth);
   final out = _run(
     'bash',
     [p.absolute('action/line_comments.sh')],
-    directory: repo.path,
+    directory: checkout,
     environment: {
+      'WRITE_INTERVAL': '0',
       'PATH': '$directory:${Platform.environment['PATH']}',
       'ANNOTATIONS': annotations.path,
       'WORKING_DIRECTORY': 'packages/x',
@@ -384,15 +409,7 @@ final class _PullRequest {
     String directory = '.',
     Map<String, String> environment = const {},
   }) {
-    final clone = p.join(_temporary(), 'clone');
-    _git(origin, [
-      'clone',
-      '-q',
-      if (depth != null) '--depth=$depth',
-      '--branch=$checkout',
-      'file://$origin',
-      clone,
-    ]);
+    final clone = _clone(origin, checkout, depth);
     final runner = _temporary();
     final output = File(p.join(runner, 'output'))..createSync();
     final step = File(p.join(runner, 'step'))..createSync();
@@ -475,7 +492,7 @@ typedef _Measured = ({
 /// 偽の `gh` を置いたディレクトリ。[comments] が null なら、API がすべて失敗する。
 String _fakeGh({
   required List<Map<String, Object>>? comments,
-  bool rejectsLines = false,
+  String rejectsLines = '',
 }) {
   final directory = _temporary();
   if (comments != null) {
@@ -499,10 +516,14 @@ String _fakeGh({
 #!/usr/bin/env bash
 here=\$(dirname "\$0")
 [[ -f \$here/pages ]] || exit 1
+if [[ \$3 == */files* ]]; then echo '[{"filename": "packages/x/lib/a.dart"}]'; exit; fi
 if [[ \$2 == --paginate ]]; then cat "\$here/pages"; exit; fi
 sent=\$(jq -c --arg target "\$3 \$4" '{target: \$target, sent: .}')
 echo "\$sent" >>"\$here/log"
-if $rejectsLines && [[ \$sent == *'"line":'* ]]; then exit 1; fi
+if [[ -n '$rejectsLines' && \$sent == *'"line":'* ]]; then
+  echo 'gh: rejected (HTTP $rejectsLines)' >&2
+  exit 1
+fi
 ''');
   _run('chmod', ['+x', gh.path]);
   return directory;
@@ -520,6 +541,19 @@ List<(String, Map<String, Object?>)> _calls(String directory) {
       })
         (target, sent),
   ];
+}
+
+String _clone(String origin, String branch, int? depth) {
+  final clone = p.join(_temporary(), 'clone');
+  _git(origin, [
+    'clone',
+    '-q',
+    if (depth != null) '--depth=$depth',
+    '--branch=$branch',
+    'file://$origin',
+    clone,
+  ]);
+  return clone;
 }
 
 String _temporary() {

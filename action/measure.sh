@@ -39,16 +39,6 @@ quietly() {
   return "$code"
 }
 
-fetch_commit() {
-  git cat-file -e "$1^{commit}" 2>/dev/null && return
-  local depth=()
-  # 完全な clone に --depth を付けると、履歴が切れてしまう。
-  if [[ $(git rev-parse --is-shallow-repository) == true ]]; then
-    depth=(--depth=1)
-  fi
-  git fetch --quiet --no-tags ${depth[@]+"${depth[@]}"} origin "$1"
-}
-
 # 分岐元のコミットを出力する。取得できなければ 1。
 base_commit() {
   local parents=() line
