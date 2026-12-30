@@ -1,54 +1,56 @@
-# JSON の形式(schemaVersion 1)
+# JSON format (schemaVersion 1)
 
-`dart_ratchet check --format json` の出力です。項目を足すだけなら `schemaVersion` は変えません。消すか意味を変えるときに上げます。知らない `schemaVersion` は終了コード 2 になります。
+This is the output of `dart_ratchet check --format json`. Adding a field does not change `schemaVersion`; removing one or changing its meaning raises it. An unknown `schemaVersion` gives exit code 2.
 
-見本: [test/fixtures/report.json](../test/fixtures/report.json)
+Sample: [test/fixtures/report.json](../test/fixtures/report.json)
 
-| 項目 | 内容 |
+| Field | Description |
 | --- | --- |
-| `tool` | CLI の名前とバージョン |
-| `summary.passed` | 合否 |
-| `summary.errors` / `warnings` | `new` と `worsened` の件数。`existing` は含めない |
-| `summary.existing` | 許容した既存の違反の件数 |
-| `summary.improved` | 基準より良くなった件数。1以上なら `dart_ratchet baseline` で基準を更新できる |
-| `summary.files` / `excludedFiles` | 計測したファイル数 / `exclude` と生成コードの判定で外した数 |
-| `summary.suppressed` | 除外コメントで外した件数 |
-| `metrics[]` | 全指標。無効な指標も `enabled: false` で載せる。登録順 |
-| `suppressions[]` | 除外コメントの一覧(file、line、metrics、reason) |
-| `findings[]` | 違反(下の表) |
-| `measurements[]` | 全計測値 |
+| `tool` | Name and version of the CLI |
+| `summary.passed` | Whether the check passed |
+| `summary.errors` / `warnings` | Number of `new` and `worsened` findings. `existing` is not included |
+| `summary.existing` | Number of accepted existing violations |
+| `summary.improved` | Number of entries better than the baseline; always 0 without a baseline file. If it is 1 or more, `dart_ratchet baseline` can update the reference |
+| `summary.files` / `excludedFiles` | Number of files measured / number left out by `exclude` or detected as generated code |
+| `summary.suppressed` | Number of items removed by suppression comments |
+| `metrics[]` | All metrics, in registration order. Disabled ones are included with `enabled: false` |
+| `suppressions[]` | The suppression comments (file, line, metrics, reason) |
+| `findings[]` | Violations (see the table below) |
+| `measurements[]` | All measured values |
 
-`findings[]` と `measurements[]` は、file、line、symbol、metric の順に並びます。文字列はコードユニットの順で比べます。
+`findings[]` and `measurements[]` are sorted by file, line, symbol and metric, in that order. Strings are compared by code unit.
 
-| 項目 | 内容 | findings | measurements |
+| Field | Description | findings | measurements |
 | --- | --- | --- | --- |
-| `metric` / `file` / `symbol` | 照合キー。ファイル単位の指標の `symbol` は空 | ○ | ○ |
-| `line` | 宣言の名前の行。ファイル単位の指標は最初の出現 | ○ | ○ |
-| `value` | 今回の値 | ○ | ○ |
-| `before` | 分岐元の値。分からなければ `null` | ○ | ○ |
-| `occurrences` | ファイル単位の指標の出現行 | ○ | ○ |
-| `details` | 値の理由(LCOM4 の塊ごとのメンバー名など) | ○ | ○ |
-| `threshold` | しきい値。増加を見る指標は `null` | ○ | |
-| `baseline` | 判定に使った基準値。なければ `null` | ○ | |
-| `severity` | `error` か `warning` | ○ | |
-| `status` | `new`、`worsened`、`existing` | ○ | |
+| `metric` / `file` / `symbol` | The matching key. `symbol` is empty for per-file metrics | Yes | Yes |
+| `line` | Line of the declaration's name. For per-file metrics, the first occurrence | Yes | Yes |
+| `value` | Current value | Yes | Yes |
+| `before` | Value at the base commit, or `null` if unknown | Yes | Yes |
+| `occurrences` | Lines where a per-file metric occurs | Yes | Yes |
+| `details` | Reasons for the value (such as the member names in each LCOM4 group) | Yes | Yes |
+| `threshold` | The threshold. `null` for metrics that track increases | Yes | |
+| `baseline` | The reference value used for the verdict, or `null` if there is none | Yes | |
+| `severity` | `error` or `warning` | Yes | |
+| `status` | `new`, `worsened` or `existing` | Yes | |
 
 ## symbol
 
-`f` / `C.m` / `C.m=`(setter)/ `C.unary-` / `C.new`・`C.named`(コンストラクタ)/ `extension on T.m`・`extension<T> on List<T>.m`(無名の extension)。それでも重なるときは、出現順に `#2` を付けます。重なるのは、型引数まで同じ無名の extension に同じ名前のメンバーがあるときだけです。このときは、片方を消すと別の宣言と照合されることがあります。extension に名前を付けると避けられます。
+The forms are `f` / `C.m` / `C.m=` (setter) / `C.unary-` / `C.new` and `C.named` (constructors) / `extension on T.m` and `extension<T> on List<T>.m` (unnamed extensions).
 
-## hotspots(schemaVersion 1)
+If names still collide, `#2` and so on is added in order of appearance. This happens only when unnamed extensions that are identical down to their type arguments have members with the same name. Removing one of them can then match the other to the wrong declaration. Naming the extension avoids this.
 
-`dart_ratchet hotspots --format json` の出力です。`schemaVersion` は `check` とは別に数えます。
+## hotspots (schemaVersion 1)
 
-| 項目 | 内容 |
+This is the output of `dart_ratchet hotspots --format json`. Its `schemaVersion` is separate from the one for `check`.
+
+| Field | Description |
 | --- | --- |
-| `tool` | CLI の名前とバージョン |
-| `files` / `excludedFiles` | 計測したファイル数 / `exclude` で外した数 |
-| `shallow` | 浅い clone で、履歴の一部しか見ていなければ `true` |
-| `since` | `--since` の日付。なければ `null` |
-| `hotspots[]` | 得点の高い順。同点はパスの順。`--top` の件数まで |
-| `hotspots[].file` | ルートからの相対パス |
-| `hotspots[].changes` | 変更回数 |
-| `hotspots[].complexity` | ファイル内の循環的複雑度の合計 |
+| `tool` | Name and version of the CLI |
+| `files` / `excludedFiles` | Number of files measured / number left out by `exclude` or detected as generated code |
+| `shallow` | `true` if only part of the history was read because the clone is shallow |
+| `since` | The `--since` date, or `null` if not given |
+| `hotspots[]` | Highest score first, ties ordered by path, up to the `--top` count |
+| `hotspots[].file` | Path relative to the root |
+| `hotspots[].changes` | Number of changes |
+| `hotspots[].complexity` | Total cyclomatic complexity of the file |
 | `hotspots[].score` | `changes` × `complexity` |
