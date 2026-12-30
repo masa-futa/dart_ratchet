@@ -1,0 +1,136 @@
+{
+  "schemaVersion": 1,
+  "tool": {
+    "name": "dart_ratchet",
+    "version": "0.1.0-dev"
+  },
+  "summary": {
+    "passed": false,
+    "errors": 1,
+    "warnings": 1,
+    "existing": 1,
+    "files": 3,
+    "excludedFiles": 1,
+    "suppressed": 1
+  },
+  "metrics": [
+    {
+      "id": "cyclomatic-complexity",
+      "label": "循環的複雑度",
+      "kind": "threshold",
+      "enabled": true,
+      "threshold": 15,
+      "severity": "error"
+    },
+    {
+      "id": "null-assertion",
+      "label": "`!` の数",
+      "kind": "increase",
+      "enabled": true,
+      "threshold": null,
+      "severity": "warning"
+    },
+    {
+      "id": "lcom4",
+      "label": "LCOM4",
+      "kind": "threshold",
+      "enabled": false,
+      "threshold": 1,
+      "severity": "warning"
+    }
+  ],
+  "suppressions": [
+    {
+      "file": "lib/legacy.dart",
+      "line": 3,
+      "metrics": [
+        "cyclomatic-complexity"
+      ],
+      "reason": "外部仕様の表をそのまま写したため"
+    }
+  ],
+  "findings": [
+    {
+      "metric": "cyclomatic-complexity",
+      "file": "lib/cart_notifier.dart",
+      "symbol": "CartNotifier.applyCoupon",
+      "line": 42,
+      "value": 18,
+      "before": 12,
+      "occurrences": [],
+      "details": [],
+      "threshold": 15,
+      "baseline": null,
+      "severity": "error",
+      "status": "new"
+    },
+    {
+      "metric": "cyclomatic-complexity",
+      "file": "lib/checkout.dart",
+      "symbol": "checkout",
+      "line": 5,
+      "value": 19,
+      "before": 18,
+      "occurrences": [],
+      "details": [],
+      "threshold": 15,
+      "baseline": 20,
+      "severity": "error",
+      "status": "existing"
+    },
+    {
+      "metric": "null-assertion",
+      "file": "lib/order_repository.dart",
+      "symbol": "",
+      "line": 10,
+      "value": 3,
+      "before": 1,
+      "occurrences": [
+        10,
+        24,
+        31
+      ],
+      "details": [],
+      "threshold": null,
+      "baseline": 1,
+      "severity": "warning",
+      "status": "worsened"
+    }
+  ],
+  "measurements": [
+    {
+      "metric": "cyclomatic-complexity",
+      "file": "lib/cart_notifier.dart",
+      "symbol": "CartNotifier.applyCoupon",
+      "line": 42,
+      "value": 18,
+      "before": 12,
+      "occurrences": [],
+      "details": []
+    },
+    {
+      "metric": "cyclomatic-complexity",
+      "file": "lib/checkout.dart",
+      "symbol": "checkout",
+      "line": 5,
+      "value": 19,
+      "before": 18,
+      "occurrences": [],
+      "details": []
+    },
+    {
+      "metric": "null-assertion",
+      "file": "lib/order_repository.dart",
+      "symbol": "",
+      "line": 10,
+      "value": 3,
+      "before": 1,
+      "occurrences": [
+        10,
+        24,
+        31
+      ],
+      "details": []
+    }
+  ]
+}
