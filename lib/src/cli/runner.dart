@@ -6,6 +6,7 @@ import '../model/failure.dart';
 import '../version.dart';
 import 'baseline_command.dart';
 import 'check_command.dart';
+import 'report_command.dart';
 
 /// 終了コード。
 abstract final class ExitCodes {
@@ -24,7 +25,8 @@ Future<int> runCli(
   final cwd = workingDirectory ?? Directory.current.path;
   final runner = _Runner(out)
     ..addCommand(CheckCommand(out: out, cwd: cwd))
-    ..addCommand(BaselineCommand(out: out, cwd: cwd));
+    ..addCommand(BaselineCommand(out: out, cwd: cwd))
+    ..addCommand(ReportCommand(out: out, cwd: cwd));
   try {
     return await runner.run(arguments) ?? ExitCodes.passed;
   } on UsageException catch (e) {
