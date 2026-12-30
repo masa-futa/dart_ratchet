@@ -29,6 +29,11 @@ final class CheckCommand extends Command<int> {
         'base-report',
         help: '分岐元の check の JSON。「変更前」に使い、基準のファイルがなければ判定にも使う。',
       )
+      ..addFlag(
+        'allow-empty',
+        negatable: false,
+        help: 'ないパスを飛ばし、計測するファイルがなくても続ける(分岐元の計測用)。',
+      )
       ..addOption(
         'format',
         allowed: ['text', 'json'],
@@ -60,12 +65,14 @@ final class CheckCommand extends Command<int> {
     final config = selectMetrics(project.config, args);
     final baseline = _readBaseline(project.root);
     final before = _readBaseReport();
+    final allowEmpty = args.flag('allow-empty');
     final result = analyzeProject(
       root: project.root,
       paths: args.rest.isEmpty
-          ? project.defaultPaths()
+          ? project.defaultPaths(allowEmpty: allowEmpty)
           : [for (final path in args.rest) p.normalize(p.join(cwd, path))],
       config: config,
+      allowEmpty: allowEmpty,
     );
     final measurements = _withBefore(result.measurements, config, before);
     final report = Report(

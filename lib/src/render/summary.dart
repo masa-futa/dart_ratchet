@@ -5,9 +5,13 @@ import '../model/measurement.dart';
 import '../model/metric_descriptor.dart';
 import '../model/report.dart';
 import 'markdown.dart';
+import 'printable.dart';
 
-/// 同じ PR のコメントを見つけて更新するための目印。
-const summaryMarker = '<!-- dart_ratchet:summary -->';
+/// 同じ PR のコメントを見つけて更新するための目印。[id] は、1つの PR に要約が複数あるときの区別。
+///
+/// Action の action/comment.sh も同じ形を使う。
+String summaryMarker(String id) =>
+    '<!-- dart_ratchet:summary${id.isEmpty ? '' : ' ${printable(id)}'} -->';
 
 /// GitHub のコメントの上限は 65,536 文字。
 const _maxLength = 60000;
@@ -190,13 +194,14 @@ final class MetricsCheck extends SummaryCheck {
 }
 
 /// PR のコメントと実行結果ページに出す要約。
-String renderSummary(List<SummaryCheck> checks) {
+String renderSummary(List<SummaryCheck> checks, {String id = ''}) {
   final report = checks.whereType<MetricsCheck>().firstOrNull?.report;
   return joinWithin(
     _maxLength,
     lines: [
-      summaryMarker,
+      summaryMarker(id),
       '## ${_heading(checks, report?.errors ?? 0)}',
+      if (id.isNotEmpty) ...['', '対象: ${code(id)}'],
       '',
       '| チェック | 結果 | 詳細 |',
       '| --- | --- | --- |',

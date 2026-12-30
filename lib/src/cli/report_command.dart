@@ -21,6 +21,7 @@ final class ReportCommand extends Command<int> {
       ..addOption('tests', help: 'dart test --file-reporter json:<file> の結果。')
       ..addOption('arch-tests', help: '依存ルールのテストの結果。形式は --tests と同じ。')
       ..addOption('root', help: '相対パスの起点。省くと設定ファイルのある祖先を使う。')
+      ..addOption('id', help: '同じ PR に要約を複数出すときの区別(パッケージの場所など)。')
       ..addOption('output', abbr: 'o', help: '要約を書くファイル。省くと標準出力。')
       ..addOption('annotations', help: '差分の行へのコメントを JSON で書くファイル。');
   }
@@ -54,7 +55,7 @@ final class ReportCommand extends Command<int> {
     final checks = _checks(paths, failures);
     _write(checks);
     // 読めない入力があっても、PR に古い要約を残さないよう、書いてから終わる。
-    if (failures.isNotEmpty) throw RatchetException(failures.join('\n'));
+    if (failures.isNotEmpty) throw RatchetException(failures.join(' / '));
     return checks.every((c) => c.passed)
         ? ExitCodes.passed
         : ExitCodes.violation;
@@ -108,7 +109,7 @@ final class ReportCommand extends Command<int> {
 
   void _write(List<SummaryCheck> checks) {
     final args = argResults!;
-    final summary = renderSummary(checks);
+    final summary = renderSummary(checks, id: args.option('id') ?? '');
     if (args.option('output') case final output?) {
       File(p.join(cwd, output)).writeAsStringSync(summary);
     } else {

@@ -1,0 +1,72 @@
+name: dart_ratchet
+description: Dart / Flutter のコード品質を測り、悪化だけを失敗にして、直す箇所を PR のコメントで伝えます。
+author: masa-futa
+branding:
+  icon: trending-down
+  color: blue
+
+inputs:
+  working-directory:
+    description: 計測するパッケージの場所。
+    default: .
+  analyze:
+    description: "`dart analyze --format=json` の出力ファイル。working-directory からの相対パス。省くと表に出ない。"
+    default: ""
+  tests:
+    description: "`dart test --file-reporter=json:<file>` の出力ファイル。省くと表に出ない。"
+    default: ""
+  arch-tests:
+    description: 依存ルールのテストの出力ファイル。形式は tests と同じ。省くと表に出ない。
+    default: ""
+  comment:
+    description: PR に要約のコメントを投稿するか。`pull-requests:write` の権限が要る。
+    default: "true"
+
+outputs:
+  passed:
+    description: 合格なら true。
+    value: ${{ steps.measure.outputs.passed }}
+  report:
+    description: "`check` の JSON の場所。"
+    value: ${{ steps.measure.outputs.report }}
+
+runs:
+  using: composite
+  steps:
+    - name: CLI を作る
+      shell: bash
+      run: |
+        # Action と同じコミットのソースを使い、使う側の pub global を変えない。
+        cd "$GITHUB_ACTION_PATH"
+        dart pub get --enforce-lockfile
+        dart compile exe bin/dart_ratchet.dart -o "$RUNNER_TEMP/dart_ratchet"
+
+    - name: 測る
+      id: measure
+      shell: bash
+      env:
+        CLI: ${{ runner.temp }}/dart_ratchet
+        WORKING_DIRECTORY: ${{ inputs.working-directory }}
+        ANALYZE: ${{ inputs.analyze }}
+        TESTS: ${{ inputs.tests }}
+        ARCH_TESTS: ${{ inputs.arch-tests }}
+        PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      run: bash "$GITHUB_ACTION_PATH/action/measure.sh"
+
+    - name: 要約を投稿する
+      # 途中で落ちても、前回の「合格」のコメントを残さない。
+      if: always() && github.event_name == 'pull_request' && inputs.comment == 'true'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        SUMMARY: ${{ steps.measure.outputs.summary }}
+        WORKING_DIRECTORY: ${{ inputs.working-directory }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+      run: bash "$GITHUB_ACTION_PATH/action/comment.sh"
+
+    - name: 合否
+      shell: bash
+      env:
+        CODE: ${{ steps.measure.outputs.code }}
+      run: exit "${CODE:-2}"
