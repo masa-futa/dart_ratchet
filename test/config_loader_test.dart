@@ -25,6 +25,7 @@ const _descriptors = [
     kind: MetricKind.threshold,
     severity: Severity.warning,
     threshold: 1,
+    enabledByDefault: false,
     options: {
       'ignore-extends': ['StatelessWidget'],
       'shared-fields': ['state'],
@@ -60,6 +61,7 @@ metrics:
     expect(complexity.threshold, 20);
     expect(complexity.severity, Severity.error);
     expect(nesting.enabled, isFalse);
+    expect(lcom4.enabled, isTrue);
     expect(lcom4.threshold, 1);
     expect(lcom4.severity, Severity.error);
     expect(lcom4.options, {
@@ -69,6 +71,14 @@ metrics:
     expect(assertion.enabled, isTrue);
     expect(config.paths, ['lib', 'tool']);
     expect(config.exclude, ['**.g.dart', '**.freezed.dart', 'lib/legacy/**']);
+  });
+
+  test('既定で無効な指標は、書いたときだけ測る', () {
+    bool enabled(String source) => _parse(source).metrics[2].enabled;
+    expect(enabled(''), isFalse);
+    expect(enabled('metrics: {lcom4: true}'), isTrue);
+    expect(enabled('metrics: {lcom4: {threshold: 2}}'), isTrue);
+    expect(enabled('metrics: {lcom4: false}'), isFalse);
   });
 
   test('空なら recommended のまま', () {
