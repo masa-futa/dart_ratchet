@@ -7,8 +7,10 @@ import '../config/config.dart';
 import '../model/failure.dart';
 import '../model/measurement.dart';
 import '../model/report.dart';
+import 'generated.dart';
 import 'metrics/registry.dart';
 import 'parser.dart';
+import 'source_file.dart';
 import 'suppressions.dart';
 
 final class AnalysisResult {
@@ -42,11 +44,7 @@ AnalysisResult analyzeProject({
     for (final pattern in config.exclude) Glob(pattern, context: p.posix),
   ];
   final versions = LanguageVersions();
-  final knownMetrics = {for (final m in config.metrics) m.descriptor.id};
-  final measurements = <Measurement>[];
-  final suppressions = <Suppression>[];
-  final suppressedKeys = <MeasurementKey>{};
-  var suppressed = 0;
+  final collector = _Collector(config);
   final files = <String>[];
   var excluded = 0;
   for (final (absolute, relative) in _dartFiles(root, paths)) {
@@ -55,35 +53,18 @@ AnalysisResult analyzeProject({
       continue;
     }
     final content = _read(absolute, relative);
-    if (_isGenerated(content)) {
+    if (isGenerated(content)) {
       excluded++;
       continue;
     }
     files.add(relative);
-    final source = parseSource(
-      path: relative,
-      content: content,
-      languageVersion: versions.forDirectory(p.dirname(absolute)),
+    collector.add(
+      parseSource(
+        path: relative,
+        content: content,
+        languageVersion: versions.forDirectory(p.dirname(absolute)),
+      ),
     );
-    final comments = parseSuppressions(source, knownMetrics);
-    suppressions.addAll([for (final c in comments) c.suppression]);
-    for (final metric in allMetrics) {
-      final settings = config.metrics.firstWhere(
-        (m) => m.descriptor.id == metric.descriptor.id,
-      );
-      if (!settings.enabled) continue;
-      final lines = {
-        for (final c in comments)
-          if (c.suppression.metrics.contains(metric.descriptor.id))
-            ?c.targetLine,
-      };
-      for (final m in metric.measure(source, settings.options)) {
-        final (rest, count) = applySuppressions(m, lines);
-        suppressed += count;
-        if (count > 0) suppressedKeys.add(m.key);
-        if (rest != null) measurements.add(rest);
-      }
-    }
   }
   if (files.isEmpty) {
     throw RatchetException('計測する Dart ファイルがありません(対象外 $excluded件)');
@@ -91,21 +72,51 @@ AnalysisResult analyzeProject({
   return AnalysisResult(
     files: files,
     excludedFiles: excluded,
-    suppressed: suppressed,
-    suppressedKeys: suppressedKeys,
-    suppressions: suppressions,
-    measurements: measurements..sort(Measurement.compare),
+    suppressed: collector.suppressed,
+    suppressedKeys: collector.suppressedKeys,
+    suppressions: collector.suppressions,
+    measurements: collector.measurements..sort(Measurement.compare),
   );
 }
 
-/// 先頭のコメントで、生成したと名乗り、編集を禁じているか。
-bool _isGenerated(String content) {
-  final header = _leadingComments.stringMatch(content)!.toUpperCase();
-  return header.contains('GENERATED') &&
-      (header.contains('DO NOT MODIFY') || header.contains('DO NOT EDIT'));
-}
+/// ファイルごとの計測を集める。
+final class _Collector {
+  _Collector(Config config)
+    : _knownMetrics = {for (final m in config.metrics) m.descriptor.id},
+      _settings = {
+        for (final m in config.metrics)
+          if (m.enabled) m.descriptor.id: m,
+      };
 
-final _leadingComments = RegExp(r'^(?:\s*//[^\n]*(?:\n|$))*');
+  final Set<String> _knownMetrics;
+  final Map<String, MetricSettings> _settings;
+  final measurements = <Measurement>[];
+  final suppressions = <Suppression>[];
+  final suppressedKeys = <MeasurementKey>{};
+  int suppressed = 0;
+
+  void add(SourceFile source) {
+    final comments = parseSuppressions(source, _knownMetrics);
+    suppressions.addAll([for (final c in comments) c.suppression]);
+    for (final metric in allMetrics) {
+      final id = metric.descriptor.id;
+      final settings = _settings[id];
+      if (settings == null) continue;
+      final lines = {
+        for (final c in comments)
+          if (c.suppression.metrics.contains(id)) ?c.targetLine,
+      };
+      metric.measure(source, settings.options).forEach((m) => _add(m, lines));
+    }
+  }
+
+  void _add(Measurement measurement, Set<int> suppressedLines) {
+    final (rest, count) = applySuppressions(measurement, suppressedLines);
+    suppressed += count;
+    if (count > 0) suppressedKeys.add(measurement.key);
+    if (rest != null) measurements.add(rest);
+  }
+}
 
 String _resolve(String path) {
   if (FileSystemEntity.typeSync(path) == FileSystemEntityType.notFound) {
