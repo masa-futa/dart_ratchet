@@ -30,6 +30,7 @@ Each cell is "95th percentile / 99th percentile / maximum / share over the thres
 - **Cyclomatic complexity 15, nesting 4 (error)**: at most 3% were over, and 3 of the 6 repositories had none. The baseline keeps existing violations from failing, so these stay as they are
 - **Lines 50, parameters 5 (warning)**: at most 6% were over. Those over the parameter limit include constructors of classes that just group values. Warnings do not fail the check, so there is no exception for them
 - **LCOM4 (disabled by default)**: as described below, many warnings missed the mark. To use it, write `lcom4: true` in `quality.yaml`
+- **Silenced diagnostics (disabled by default)**: [fewer than 70% of the increases were worth a look](#evaluating-ignore-comments). To use it, write `ignore-comment: true`
 
 ## Evaluating LCOM4
 
@@ -167,5 +168,57 @@ The samples are small, and the large cycles were not read in full.
 | rrousselGit/riverpod | `inspector.dart`, `package_name_provider.dart` … in `packages/riverpod_devtool_core/lib/src` | 3 | **Worth breaking**: the lower layer reads a UI setting |
 | rrousselGit/riverpod | `riverpod_generator.dart`, `templates/family.dart` … in `packages/riverpod_generator/lib/src` | 6 | **Worth breaking**: the templates import the generator for its naming helpers |
 | rrousselGit/riverpod | `wrap_with_consumer.dart`, `wrap_with_provider_scope.dart` in `packages/riverpod_lint/lib/src/assists/wrap` | 2 | **Worth breaking**: two siblings hold each other's shared code |
+
+</details>
+
+## Evaluating ignore comments
+
+`ignore-comment` counts the diagnostics silenced with `// ignore:` and `// ignore_for_file:`. We counted them in the same 6 repositories, in the `lib` of every package, and looked for commits that raised the count of a file.
+
+| Repository | Comments | For the whole file | Diagnostics | Commits that raised it |
+| --- | --- | --- | --- | --- |
+| masa-futa/scenario_patrol | 6 | 0 | 6 | 3 of 44 |
+| masa-futa/flutter_boiler_template | 0 | 0 | 0 | 0 of 12 |
+| VeryGoodOpenSource/very_good_cli | 2 | 0 | 2 | 6 of 584 |
+| felangel/bloc | 46 | 9 | 49 | 42 of 931 |
+| rrousselGit/riverpod | 79 | 9 | 79 | 117 of 1280 |
+| flutter/samples | 6 | 0 | 6 | 27 of 784 |
+
+The commits are those on the main branch, up to the versions linked at the top, that touch Dart code. A few old files that no longer parse are left out. The most common diagnostics are `invalid_export_of_internal_element` (31), `library_private_types_in_public_api` (13) and `invalid_use_of_protected_member` (10).
+
+The counts match the analyzer's own reading of the comments except in riverpod, where it finds 100. The difference is text after a comma, such as `a, not public API`, which it reads as another name.
+
+An AI reviewer read the code of 20 increases, at most one per commit, and decided whether a warning was worth a look. 8 of 20 (40%) were. We first chose 19 at random, with a fixed number per repository, and dropped one that was text in a string. 2 more came from all repositories together, to reach 20. The share is a rough guide: 5 of the 8 were close calls.
+
+- **Disabled by default.** This is below the 70% we require. We first meant to drop any metric that misses this often, and changed that after seeing the result: it is useful to a team that wants to review every `// ignore:`, justified or not
+- **When not to use it.** Packages that use their own internal, protected or deprecated API, or support several SDK versions, silence diagnostics for good reasons, and the count cannot tell these apart. If you only want a reason for each comment, or to find ones that are not needed, use the lints `document_ignores` and `unnecessary_ignore`
+- **What it does not show.** The summary gives the file and how much the count went up, not the names
+
+<details><summary>The 20 judgments</summary>
+
+Rows without a mark were fine as they were.
+
+| | File | Repository | Judgment |
+| --- | --- | --- | --- |
+| 1 | [async_selector.dart](https://github.com/rrousselGit/riverpod/commit/9219c0fd92) | rrousselGit/riverpod | deprecated types that refer to each other until they are removed |
+| 2 | [_migration_io.dart](https://github.com/felangel/bloc/commit/100e03a7af) | felangel/bloc | **Worth a look**: two empty `catch` blocks without a reason |
+| 3 | [base.dart](https://github.com/rrousselGit/riverpod/commit/2a0d22a6a9) | rrousselGit/riverpod | built on the internals of its sister package |
+| 4 | [validation.dart](https://github.com/flutter/samples/commit/ce35e45702) | flutter/samples | **Worth a look**: keeps a deprecated argument without a reason |
+| 5 | [replay_bloc.dart](https://github.com/felangel/bloc/commit/a6068607d8) | felangel/bloc | has to support a deprecated API until the next major version |
+| 6 | [state_notifier_provider.dart](https://github.com/rrousselGit/riverpod/commit/04fff9dc7b) | rrousselGit/riverpod | passed as a callback, so a setter would not work |
+| 7 | [gallery_localizations.dart](https://github.com/flutter/samples/commit/5d007aeb86) | flutter/samples | looks like generated localization code |
+| 8 | [delegate.dart](https://github.com/flutter/samples/commit/ae3c4e3c47) | flutter/samples | **Worth a look**: silences nothing |
+| 9 | [enabled.dart](https://github.com/masa-futa/scenario_patrol/commit/6d09adecf6) | masa-futa/scenario_patrol | the replacement does not exist in the oldest supported Flutter |
+| 10 | [search.dart](https://github.com/rrousselGit/riverpod/commit/e61bcd1172) | rrousselGit/riverpod | the name exists only in newer versions |
+| 11 | [cubit.dart](https://github.com/felangel/bloc/commit/fa7cc01edc) | felangel/bloc | calls its own protected hooks |
+| 12 | [bloc.dart](https://github.com/felangel/bloc/commit/9c3ad32d65) | felangel/bloc | calls its own protected hooks |
+| 13 | [home.dart](https://github.com/flutter/samples/commit/3fe927cb29) | flutter/samples | **Worth a look**: a deprecated call without a reason |
+| 14 | [analysis_options.dart](https://github.com/felangel/bloc/commit/d3a9571826) | felangel/bloc | **Worth a look**: a local variable removes the need |
+| 15 | [pubspec.dart](https://github.com/VeryGoodOpenSource/very_good_cli/commit/7c3a176f89) | VeryGoodOpenSource/very_good_cli | the reason is given |
+| 16 | [consumer.dart](https://github.com/rrousselGit/riverpod/commit/2c09a1a4f7) | rrousselGit/riverpod | **Worth a look**: the same commit made the type private |
+| 17 | [steps_repo.dart](https://github.com/flutter/samples/commit/70f3daa9f7) | flutter/samples | **Worth a look**: a missing dependency, silenced for the whole file |
+| 18 | [licenses.dart](https://github.com/VeryGoodOpenSource/very_good_cli/commit/f1d19377a0) | VeryGoodOpenSource/very_good_cli | **Worth a look**: an unused field in new code |
+| 19 | [override_with_value.dart](https://github.com/rrousselGit/riverpod/commit/5bf55e19a4) | rrousselGit/riverpod | an internal method, following the pattern of the file |
+| 20 | [riverpod_annotation.dart](https://github.com/rrousselGit/riverpod/commit/06aeaf0b71) | rrousselGit/riverpod | the annotation package has to export it for generated code |
 
 </details>

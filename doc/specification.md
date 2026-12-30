@@ -25,8 +25,11 @@ A value is a violation when it is over the threshold. [calibration.md](calibrati
 | `null-assertion` | Type and null safety | File | Any increase over the reference | warning |
 | `type-cast` | Type and null safety | File | Any increase over the reference | warning |
 | `explicit-dynamic` | Type and null safety | File | Any increase over the reference | warning |
+| `ignore-comment` (disabled by default) | Silenced diagnostics | File | Any increase over the reference | warning |
 
 Change frequency (number of changes × cyclomatic complexity) does not affect the verdict. The `hotspots` command lists the top files (2.4). Neither do the dependencies between directories, which the `modules` command lists (2.5), and files that depend on each other in a circle, which the `cycles` command lists (2.6).
+
+**Which metrics are offered.** A new metric is measured on public repositories first. It is enabled by default only if at least 70% of a sample of its warnings is worth a look. Below that, it can be offered disabled by default if a concrete use can be named and syntax alone gives a count that can be checked by hand; calibration.md then gives the measured share and when not to use it. What `dart analyze` already reports is not offered.
 
 ### 2.1 What counts as a function
 
@@ -43,6 +46,11 @@ Change frequency (number of changes × cyclomatic complexity) does not affect th
 - **Function length**: the number of lines in the declaration that contain a token. Blank lines, comment-only lines, doc comments and annotations do not count. A multi-line string counts every line it spans
 - **Parameter count**: positional and named parameters together
 - **`!`**: the postfix `!` and null-assert patterns. **`as`**: cast expressions and cast patterns, but not `as` in imports. **`dynamic`**: the type where it is written explicitly
+- **Silenced diagnostics**: the names in `// ignore:` and `// ignore_for_file:` comments, so `// ignore: a, b` is 2. Both kinds count the same
+  - The form is the one `dart analyze` accepts: `ignore:` after two or more slashes, `ignore_for_file:` after exactly two, with only spaces before the word. `type=lint` and `plugin/name` are names
+  - The first name counts whatever text follows it. A later one does not count if a word follows, and reading stops at the first item that is not a name. So `a, b -- reason` is 2 and `a, from riverpod` is 1, although the analyzer also reads `from` as a name. For the same reason `a, b reason` is 1. `not public` is 1
+  - Text in strings, `/* */` comments and YAML files do not count
+  - The line is that of the code the comment belongs to: its own line after code, otherwise the next line of code
 - Complexity and nesting ignore everything inside annotations
 
 ### 2.3 LCOM4
@@ -139,6 +147,7 @@ metrics:
 - Unknown keys, unknown metrics and wrong types are configuration errors (exit code 2)
 - For a one-off change, use `--only` or `--disable`. They cannot be combined. `--only` also enables metrics that the configuration disables
 - To suppress a violation in code, write `// quality:ignore lcom4 -- reason`. At the end of a line it applies to that line; on a line of its own it applies to the next line of code. A per-declaration metric is suppressed if any line from the declaration's annotations to its name is targeted. Separate several metrics with commas. For a per-file metric, only the occurrences on that line are left out of the count. A missing reason, an unknown metric, or a malformed comment such as `quality: ignore` or `/* */` is an error (exit code 2)
+- To suppress `ignore-comment`, write the suppression above the `// ignore:` comment; between that comment and the code, it would switch the ignore off. Before the first code of a file, one suppression covers every ignore comment there. After the last code, an ignore comment cannot be suppressed
 
 ## 4. Verdict
 

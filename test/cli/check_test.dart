@@ -19,7 +19,7 @@ void main() {
     expect(
       result.out,
       contains(
-        'Disabled metrics: lcom4 / '
+        'Disabled metrics: ignore-comment, lcom4 / '
         'Suppression comments: 0 (0 measurements suppressed)',
       ),
     );

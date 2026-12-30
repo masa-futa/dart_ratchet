@@ -1,8 +1,7 @@
-import 'package:analyzer/dart/ast/token.dart';
-
 import '../model/failure.dart';
 import '../model/measurement.dart';
 import '../model/report.dart';
+import 'comments.dart';
 import 'source_file.dart';
 
 /// A suppression comment and the line it applies to.
@@ -27,38 +26,18 @@ List<SuppressionComment> parseSuppressions(
   Set<String> knownMetrics,
 ) {
   final found = <SuppressionComment>[];
-  for (Token? token = file.unit.beginToken; token != null;) {
-    for (
-      Token? comment = token.precedingComments;
-      comment != null;
-      comment = comment.next
-    ) {
-      final text = comment.lexeme.trimRight();
-      final isDoc = text.startsWith('///') || text.startsWith('/**');
-      if (isDoc || !_start.hasMatch(text)) continue;
-      final line = file.lineOf(comment);
-      found.add(
-        SuppressionComment(
-          _parse(text, file.path, line, knownMetrics),
-          _targetLine(file, token, line),
-        ),
-      );
-    }
-    token = token.isEof ? null : token.next;
+  for (final (comment, next) in commentsOf(file)) {
+    final text = comment.lexeme.trimRight();
+    final isDoc = text.startsWith('///') || text.startsWith('/**');
+    if (isDoc || !_start.hasMatch(text)) continue;
+    found.add(
+      SuppressionComment(
+        _parse(text, file.path, file.lineOf(comment), knownMetrics),
+        codeLineOf(file, comment, next),
+      ),
+    );
   }
   return found;
-}
-
-/// The line of the comment if there is code before it, otherwise the line of
-/// the next code ([next]).
-int? _targetLine(SourceFile file, Token next, int commentLine) {
-  final previous = next.previous;
-  if (previous != null &&
-      previous.offset >= 0 &&
-      file.lineAt(previous.end) == commentLine) {
-    return commentLine;
-  }
-  return next.isEof ? null : file.lineOf(next);
 }
 
 Suppression _parse(String text, String path, int line, Set<String> known) {
