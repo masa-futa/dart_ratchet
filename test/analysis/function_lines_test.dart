@@ -28,7 +28,27 @@ b // 6
     );
   });
 
-  test('本体のない宣言は測らず、変数は名前から数える', () {
+  test('変数は宣言の最初から数え、まとめた宣言は名前から数える', () {
+    expect(
+      measure(const FunctionLines(), '''
+@A()
+final Provider<int>
+    q = Provider((ref) => 1);
+class C {
+  final int Function(int)
+  r =
+      (x) => x;
+  final f = () => 1,
+      g = () {
+        print(1);
+      };
+}
+'''),
+      {'q': 2, 'C.r': 3, 'C.f': 1, 'C.g': 3},
+    );
+  });
+
+  test('本体のない宣言は測らず、関数式の行を数える', () {
     expect(
       measure(const FunctionLines(), '''
 abstract class C {

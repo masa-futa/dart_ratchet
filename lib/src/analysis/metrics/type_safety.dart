@@ -126,9 +126,7 @@ final class _ExplicitDynamicVisitor extends RecursiveAstVisitor<void> {
 
   @override
   void visitNamedType(NamedType node) {
-    if (node.importPrefix == null && node.name.lexeme == 'dynamic') {
-      add(node.name);
-    }
+    if (node.name.lexeme == 'dynamic') add(node.name);
     super.visitNamedType(node);
   }
 }

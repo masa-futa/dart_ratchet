@@ -47,7 +47,7 @@ void f(Object x) {
   test('dynamic は書かれた型だけ', () {
     expect(
       lines(const ExplicitDynamic(), '''
-dynamic a;
+core.dynamic a;
 Map<String, dynamic> b = {};
 var c;
 List<List<dynamic>> d(dynamic x) => [];

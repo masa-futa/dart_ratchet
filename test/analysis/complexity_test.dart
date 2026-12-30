@@ -20,6 +20,7 @@ void main() {
     ('if / else', 'if (a) {} else {}', 2, 1),
     // if + if
     ('else if は深くしない', 'if (a) {} else if (b) {} else {}', 3, 1),
+    ('ラベル付きの else if', 'if (a) {} else l: if (b) {}', 3, 1),
     ('入れ子の if', 'if (a) { if (b) {} }', 3, 2),
     ('else の中の if は深くする', 'if (a) {} else { if (b) {} }', 3, 2),
     (
@@ -61,6 +62,33 @@ void main() {
   ]) {
     test(name, () => expect(_measure(body), (complexity, nesting)));
   }
+
+  test('Dart 2 の文法の switch と extension type', () {
+    // 1 + case 2つ
+    expect(
+      measure(const CyclomaticComplexity(), '''
+// @dart=2.19
+void f(int a) {
+  switch (a) {
+    case 1:
+    case 2:
+      break;
+    default:
+  }
+}
+'''),
+      {'f': 3},
+    );
+    expect(
+      measure(const CyclomaticComplexity(), '''
+extension type Id(int value) {
+  Id.of(int? x) : this(x ?? 0);
+  bool get ok => value > 0 && value < 9;
+}
+'''),
+      {'Id.new': 1, 'Id.of': 2, 'Id.ok': 2},
+    );
+  });
 
   test('アノテーションの中は数えない', () {
     expect(

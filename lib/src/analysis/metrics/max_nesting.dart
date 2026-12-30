@@ -46,9 +46,13 @@ final class _DepthFinder extends RecursiveAstVisitor<void> {
 
   @override
   void visitIfStatement(IfStatement node) {
-    final parent = node.parent;
-    // `else if` は、外側の if と同じ深さに見える。
-    final isElseIf = parent is IfStatement && parent.elseStatement == node;
+    // `else if` は、外側の if と同じ深さに見える。間にラベルがあっても同じ。
+    AstNode branch = node;
+    while (branch.parent is LabeledStatement) {
+      branch = branch.parent!;
+    }
+    final parent = branch.parent;
+    final isElseIf = parent is IfStatement && parent.elseStatement == branch;
     isElseIf ? node.visitChildren(this) : _nest(node);
   }
 
