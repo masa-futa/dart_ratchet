@@ -2,14 +2,24 @@ import 'dart:convert';
 
 import 'package:dart_ratchet/src/external/root_paths.dart';
 import 'package:dart_ratchet/src/external/test_output.dart';
+import 'package:dart_ratchet/src/model/failure.dart';
 import 'package:test/test.dart';
 
-TestResult _parse(List<Map<String, Object?>> events) => parseTestOutput(
+TestResult _parse(
+  List<Map<String, Object?>> events, {
+  bool success = true,
+  List<Map<String, Object?>> after = const [],
+}) => parseTestOutput(
   [
     ...events,
-    {'type': 'done', 'success': true},
+    {'type': 'done', 'success': success},
+    ...after,
   ].map(jsonEncode).join('\n'),
   RootPaths('/work/app'),
+);
+
+Matcher _unreadable(String message) => throwsA(
+  isA<RatchetException>().having((e) => e.message, 'message', message),
 );
 
 Map<String, Object?> _start({Map<String, Object?> test = const {}}) => {
@@ -75,6 +85,45 @@ void main() {
       _done('timeout'),
     ]);
     expect(result.failures, hasLength(1));
+  });
+
+  test('形の崩れた記録は読めないとする', () {
+    final done = _done('success');
+    expect(
+      () => _parse([_start(), done], after: [_error('後')]),
+      _unreadable('done の後に続きがあります'),
+    );
+    expect(
+      () => _parse([_start(), _done('failure'), done]),
+      _unreadable('テスト 1 が2回終わっています'),
+    );
+    expect(
+      () => _parse([_start(), _done('failure'), _start(), done]),
+      _unreadable('テスト 1 が2回始まっています'),
+    );
+    expect(() => _parse([_start()]), _unreadable('成功なのに、終わっていないテストがあります'));
+  });
+
+  test('--fail-fast で終わらないテストが残っても、失敗として読める', () {
+    final result = _parse([
+      _start(),
+      _done('failure'),
+      _start(test: {'id': 2}),
+    ], success: false);
+    expect(result.passed, isFalse);
+    expect(result.failures, hasLength(1));
+    expect(result.succeeded, 0);
+  });
+
+  test('テスト名とエラーに、絶対パスを残さない', () {
+    final result = _parse([
+      _start(test: {'name': 'loading /home/runner/x/a_test.dart'}),
+      _error("Cannot open file, path = '/var/folders/a b/T/x.json'"),
+      _done('error'),
+    ]);
+    final problem = result.failures.single;
+    expect(problem.title, 'loading a_test.dart');
+    expect(problem.message, "Cannot open file, path = 'x.json'");
   });
 
   test('補助関数で作ったテストは、呼び出し元の行を指す', () {

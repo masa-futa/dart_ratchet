@@ -15,10 +15,11 @@ String _tests({
   bool hidden = false,
   bool skipped = false,
   Object? success = true,
+  String? url,
 }) => [
   {
     'type': 'testStart',
-    'test': {'id': 1, 'name': 'ルール', 'suiteID': 0},
+    'test': {'id': 1, 'name': 'ルール', 'suiteID': 0, 'url': url},
   },
   {
     'type': 'testDone',
@@ -132,6 +133,8 @@ $summaryMarker
       ('tests', 'テスト', _tests().split('\n').take(2).join('\n')),
       ('tests', 'テスト', '${_tests().split('\n').first}\n{"type":"te'),
       ('arch-tests', '依存ルール', '[]'),
+      for (final url in ['file://host/x', 'file:///a?q'])
+        ('tests', 'テスト', _tests(result: 'failure', url: url)),
     ]) {
       final project = TestProject({'report.json': _fixture('report.json')});
       if (source != null) project.write('x', source);

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../model/failure.dart';
+import '../model/json.dart';
 import 'problem.dart';
 import 'root_paths.dart';
 
@@ -34,8 +35,7 @@ AnalyzeResult _parse(String source, RootPaths paths) {
     'WARNING': [],
     'INFO': [],
   };
-  for (final item in json['diagnostics']! as List<Object?>) {
-    final diagnostic = item! as Map<String, Object?>;
+  for (final diagnostic in jsonMaps(json['diagnostics'])) {
     final severity = diagnostic['severity']! as String;
     final problems = bySeverity[severity];
     if (problems == null) {

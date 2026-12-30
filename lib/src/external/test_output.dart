@@ -48,9 +48,11 @@ final class _Run {
   final RootPaths paths;
   final _suites = <int, String>{};
   final _tests = <int, _Test>{};
+  bool _isDone = false;
   bool? _success;
 
   void add(Map<String, Object?> event) {
+    if (_isDone) throw const RatchetException('done の後に続きがあります');
     // 知らない type は、互換性の約束の範囲で増えるので読み飛ばす。
     switch (event['type']) {
       case 'suite':
@@ -58,12 +60,17 @@ final class _Run {
         _suites[suite['id']! as int] = suite['path'] as String? ?? '';
       case 'testStart':
         final test = event['test']! as Map<String, Object?>;
-        _tests[test['id']! as int] = _Test(test);
+        final id = test['id']! as int;
+        if (_tests.containsKey(id)) {
+          throw RatchetException('テスト $id が2回始まっています');
+        }
+        _tests[id] = _Test(test);
       case 'error':
         _test(event).addError(event['error']! as String);
       case 'testDone':
-        _test(event).done = event;
+        _test(event).finish(event);
       case 'done':
+        _isDone = true;
         _success = event['success'] as bool?;
     }
   }
@@ -78,6 +85,10 @@ final class _Run {
       throw const RatchetException('テストが途中で終わっています');
     }
     final tests = _tests.values;
+    // `--fail-fast` で打ち切ると、終わらないテストが残ったまま失敗になる。
+    if (success && tests.any((t) => t.done == null)) {
+      throw const RatchetException('成功なのに、終わっていないテストがあります');
+    }
     return TestResult(
       succeeded: tests.where((t) => t.isCounted && !t.isSkipped).length,
       skipped: tests.where((t) => t.isCounted && t.isSkipped).length,
@@ -130,6 +141,14 @@ final class _Test {
     } else {
       _lateError ??= error;
     }
+  }
+
+  /// retry しても、`testDone` は最後の1回だけ。
+  void finish(Map<String, Object?> event) {
+    if (done != null) {
+      throw RatchetException('テスト ${json['id']} が2回終わっています');
+    }
+    done = event;
   }
 
   bool get _succeeded => done?['result'] == 'success';

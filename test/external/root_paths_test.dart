@@ -31,10 +31,13 @@ void main() {
     expect(
       paths.scrub(
         "'/work/my app/a.txt' file:///work/my%20app/b.dart "
-        '(/work/my app) /work/my app2/c /x/work/my app/d',
+        'in /work/my app. (/work/my app/) -I/work/my app/inc',
       ),
-      "'a.txt' b.dart (.) /work/my app2/c /x/work/my app/d",
+      "'a.txt' b.dart in .. (.) -Iinc",
     );
+    // ルートと名前が似た、外のパス。
+    final app = RootPaths('/work/app');
+    expect(app.scrub('/work/app2/c /work/app.bak/d /x/work/app/e'), 'c d e');
     expect(RootPaths('/').scrub('a / b'), 'a / b');
   }, testOn: '!windows');
 }

@@ -42,5 +42,10 @@ T readFormat<T>(T Function() read) {
   } on TypeError {
     // 型の違いはキャストの失敗として現れる。
     throw const RatchetException('想定した形式ではありません');
+  } on UnsupportedError {
+    // `file://host/x` のような、パスに直せない URL。
+    throw const RatchetException('パスに直せない URL が含まれています');
+  } on ArgumentError {
+    throw const RatchetException('知らない値が含まれています');
   }
 }
