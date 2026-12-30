@@ -8,37 +8,50 @@ import '../support.dart';
 const _bad = 'void f(int a, int b, int c, int d, int e, int g) {}\n';
 
 void main() {
-  test('違反がなければ 0、警告だけでも 0', () async {
+  test('gives 0 with no violations or only warnings', () async {
     final project = TestProject({'lib/a.dart': _bad});
     final result = await project.run(['check']);
     expect(result.code, 0);
-    expect(result.out, contains('警告 lib/a.dart:1 f: 引数の数 6、上限 5'));
-    expect(result.out, contains('無効な指標: lcom4 / 除外コメント: 0件(外した計測 0件)'));
+    expect(
+      result.out,
+      contains('warning lib/a.dart:1 f: Parameter count 6, limit 5'),
+    );
+    expect(
+      result.out,
+      contains(
+        'Disabled metrics: lcom4 / '
+        'Suppression comments: 0 (0 measurements suppressed)',
+      ),
+    );
   });
 
-  test('構文エラー、使い方の誤り、無いパス、ルートの外は 2', () async {
-    final project = TestProject({'lib/a.dart': 'void f( {'});
-    for (final (arguments, message) in [
-      (['check'], 'lib/a.dart:1: 構文エラー'),
-      (['check', '--format', 'xml'], 'xml'),
-      (['chek'], 'chek'),
-      (['check', 'nothing'], 'nothing がありません'),
-      (['check', '..'], 'の外にあります'),
-      (['check', '--root', 'nothing'], 'がありません'),
-    ]) {
-      final result = await project.run(arguments);
-      expect(result.code, 2, reason: '$arguments');
-      expect(result.err, contains(message));
-      expect(result.out, isEmpty);
-    }
-  });
+  test(
+    'gives 2 for syntax errors, usage errors, missing paths and paths outside '
+    'the root',
+    () async {
+      final project = TestProject({'lib/a.dart': 'void f( {'});
+      for (final (arguments, message) in [
+        (['check'], 'lib/a.dart:1: syntax error'),
+        (['check', '--format', 'xml'], 'xml'),
+        (['chek'], 'chek'),
+        (['check', 'nothing'], 'nothing does not exist'),
+        (['check', '..'], 'is outside the root'),
+        (['check', '--root', 'nothing'], 'does not exist'),
+      ]) {
+        final result = await project.run(arguments);
+        expect(result.code, 2, reason: '$arguments');
+        expect(result.err, contains(message));
+        expect(result.out, isEmpty);
+      }
+    },
+  );
 
-  test('lib も bin もなければ 2', () async {
+  test('gives 2 if there is neither lib nor bin', () async {
     final result = await TestProject({'a.txt': ''}).run(['check']);
     expect(result.code, 2);
   });
 
-  test('重なる paths は1回だけ測る', () async {
+  test('measures overlapping paths only once', () async {
     final project = TestProject({'lib/src/a.dart': _bad});
     expect(
       (await project.run(['check', 'lib', 'lib/src', 'lib/src/a.dart'])).out,
@@ -46,89 +59,103 @@ void main() {
     );
   });
 
-  test('生成コード、直下の build、隠しディレクトリを読まない', () async {
-    final project = TestProject({
-      'lib/a.dart': '',
-      'lib/a.g.dart': _bad,
-      'lib/src/build/b.dart': _bad,
-      'lib/.x/c.dart': _bad,
-      'pubspec.yaml': '',
-      'build/d.dart': _bad,
-    });
-    final result = await project.run(['check', '.']);
-    expect(result.out, contains('計測 2ファイル(対象外 1ファイル)'));
-    expect(result.out, contains('警告 lib/src/build/b.dart:1'));
-    expect(result.out, contains('警告 1件'));
-  });
+  test(
+    'skips generated code, top-level build and hidden directories',
+    () async {
+      final project = TestProject({
+        'lib/a.dart': '',
+        'lib/a.g.dart': _bad,
+        'lib/src/build/b.dart': _bad,
+        'lib/.x/c.dart': _bad,
+        'pubspec.yaml': '',
+        'build/d.dart': _bad,
+      });
+      final result = await project.run(['check', '.']);
+      expect(result.out, contains('Measured 2 files (1 excluded)'));
+      expect(result.out, contains('warning lib/src/build/b.dart:1'));
+      expect(result.out, contains('1 warning,'));
+    },
+  );
 
-  test('設定のある祖先をルートにし、どこから実行しても同じ JSON になる', () async {
-    final project = TestProject({'quality.yaml': '', 'lib/src/a.dart': _bad});
-    final top = await project.run(['check', '--format', 'json']);
-    final nested = await project.run([
-      'check',
-      '--format',
-      'json',
-    ], from: 'lib/src');
-    expect(nested.out, top.out);
-    final json = jsonDecode(top.out) as Map<String, Object?>;
-    expect(json['schemaVersion'], 1);
-    expect(top.out, isNot(contains(project.root.path)));
-  });
+  test(
+    'uses the ancestor with a config as root, so the JSON is the same from any '
+    'directory',
+    () async {
+      final project = TestProject({'quality.yaml': '', 'lib/src/a.dart': _bad});
+      final top = await project.run(['check', '--format', 'json']);
+      final nested = await project.run([
+        'check',
+        '--format',
+        'json',
+      ], from: 'lib/src');
+      expect(nested.out, top.out);
+      final json = jsonDecode(top.out) as Map<String, Object?>;
+      expect(json['schemaVersion'], 1);
+      expect(top.out, isNot(contains(project.root.path)));
+    },
+  );
 
-  test('--allow-empty は、ないパスと0件を空の結果にする', () async {
-    final project = TestProject({'quality.yaml': 'paths: [lib, tool]'});
-    for (final arguments in [
-      ['check', '--allow-empty'],
-      ['check', '--allow-empty', 'nothing'],
-    ]) {
-      final result = await project.run(arguments);
-      expect(result.code, 0);
-      expect(result.out, contains('計測 0ファイル'));
-    }
-    expect((await project.run(['check'])).code, 2);
-  });
+  test(
+    '--allow-empty gives an empty result for missing paths and no files',
+    () async {
+      final project = TestProject({'quality.yaml': 'paths: [lib, tool]'});
+      for (final arguments in [
+        ['check', '--allow-empty'],
+        ['check', '--allow-empty', 'nothing'],
+      ]) {
+        final result = await project.run(arguments);
+        expect(result.code, 0);
+        expect(result.out, contains('Measured 0 files'));
+      }
+      expect((await project.run(['check'])).code, 2);
+    },
+  );
 
-  test('ファイル名の改行から、ログのコマンドを作らせない', () async {
+  test('a line break in a file name cannot create a log command', () async {
     const name = 'lib/a\n::error::x.dart';
     final ok = await TestProject({name: _bad}).run(['check']);
-    expect(ok.out, contains(r'警告 lib/a\u000a::error::x.dart:1'));
+    expect(ok.out, contains(r'warning lib/a\u000a::error::x.dart:1'));
     final broken = await TestProject({name: 'void f( {'}).run(['check']);
     expect(broken.err, isNot(contains('\n::error')));
   }, testOn: '!windows');
 
-  test('先頭のコメントで生成コードと名乗るファイルを読まない', () async {
+  test('skips files whose leading comment says they are generated', () async {
     final project = TestProject({
       'lib/a.dart': '// GENERATED CODE - DO NOT MODIFY BY HAND\n$_bad',
-      'lib/b.dart': '\n// メモ\n// Autogenerated, do not edit.\n$_bad',
+      'lib/b.dart': '\n// Note.\n// Autogenerated, do not edit.\n$_bad',
       'lib/c.dart': 'var a;\n// GENERATED CODE - DO NOT MODIFY\n$_bad',
       'lib/d.dart': '// generated on demand\n$_bad',
     });
     final result = await project.run(['check']);
-    expect(result.out, contains('計測 2ファイル(対象外 2ファイル)'));
+    expect(result.out, contains('Measured 2 files (2 excluded)'));
   });
 
-  test('計測するファイルがなければ合格にしない', () async {
+  test('does not pass if there are no files to measure', () async {
     final result = await TestProject({'lib/a.txt': ''}).run(['check']);
     expect(result.code, 2);
-    expect(result.err, contains('計測する Dart ファイルがありません'));
+    expect(result.err, contains('no Dart files to measure'));
   });
 
-  test('想定外の落ち方も 2', () async {
+  test('gives 2 for unexpected crashes too', () async {
     final deep = 'final x = ${'1+' * 60000}1;';
     final result = await TestProject({'lib/a.dart': deep}).run(['check']);
     expect(result.code, 2);
-    expect(result.err, contains('内部エラー'));
+    expect(result.err, contains('Internal error'));
   });
 
-  test('ルートとパスの片方だけがリンクを通っても測れる', () async {
-    final project = TestProject({'real/lib/a.dart': _bad});
-    Link('${project.root.path}/link').createSync('real');
-    final result = await project.run(['check', '--root', 'link', 'real/lib']);
-    expect(result.code, 0);
-    expect(result.out, contains('警告 lib/a.dart:1'));
-  }, testOn: '!windows');
+  test(
+    'works if only one of the root and the path goes through a symlink',
+    () async {
+      final project = TestProject({'real/lib/a.dart': _bad});
+      Link('${project.root.path}/link').createSync('real');
+      final result = await project.run(['check', '--root', 'link', 'real/lib']);
+      expect(result.code, 0);
+      expect(result.out, contains('warning lib/a.dart:1'));
+    },
+    testOn: '!windows',
+  );
 
-  test('--output はファイルに書く', () async {
+  test('--output writes to a file', () async {
     final project = TestProject({'lib/a.dart': ''});
     final result = await project.run([
       'check',
@@ -139,7 +166,7 @@ void main() {
     expect(project.read('r.json'), contains('"schemaVersion": 1'));
   });
 
-  test('--help と --version は 0', () async {
+  test('--help and --version give 0', () async {
     final project = TestProject({});
     expect((await project.run(['--help'])).code, 0);
     expect((await project.run(['--version'])).out, startsWith('dart_ratchet '));

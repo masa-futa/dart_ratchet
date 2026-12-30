@@ -1,10 +1,10 @@
-/// 1つの文字列に使う長さの上限。
+/// The most characters of one string to show.
 const _maxCodeLength = 300;
 
-/// コード由来の [text] をコードスパンにする。
+/// Turns [text], which comes from code, into a code span.
 ///
-/// コードスパンの中では、HTML、メンション、強調、issue への参照が働かない。
-/// 表の中に置くときは、さらに [tableCell] を通す。
+/// HTML, mentions, emphasis and issue references have no effect inside a code
+/// span. Inside a table, also pass the result through [tableCell].
 String code(String text) {
   final flat = _clip(
     text.replaceAll(RegExp(r'[\s\x00-\x1f\x7f]+'), ' ').trim(),
@@ -18,7 +18,7 @@ String code(String text) {
   return '$fence$pad$flat$pad$fence';
 }
 
-/// コードスパンの中の `|` も、表では列の区切りとして扱われる。
+/// A table treats `|` as a column separator even inside a code span.
 String tableCell(String markdown) => markdown.replaceAll('|', r'\|');
 
 String _clip(String text) {
@@ -28,7 +28,8 @@ String _clip(String text) {
       : '${String.fromCharCodes(runes.take(_maxCodeLength))}…';
 }
 
-/// [lines] に [footer] を付けてつなぐ。[limit] を超えるときは行の単位で切る。
+/// Joins [lines] and [footer]. Drops whole lines from the end if the result
+/// would exceed [limit].
 String joinWithin(
   int limit, {
   required List<String> lines,
@@ -37,7 +38,7 @@ String joinWithin(
   final whole = _join([...lines, ...footer]);
   if (whole.length <= limit) return whole;
 
-  final ending = _join(['', '長いため、続きを省きました。', ...footer]);
+  final ending = _join(['', 'The rest was too long to show.', ...footer]);
   const closing = ['', '</details>'];
   final budget = limit - ending.length - _join(closing).length;
   final kept = <String>[];

@@ -6,14 +6,14 @@ import '../function_unit.dart';
 import '../source_file.dart';
 import 'function_metric.dart';
 
-/// ネストの深さ。
+/// Nesting depth.
 final class MaxNesting extends FunctionMetric {
   const MaxNesting();
 
   @override
   MetricDescriptor get descriptor => const MetricDescriptor(
     id: 'max-nesting',
-    label: 'ネストの深さ',
+    label: 'Nesting depth',
     kind: MetricKind.threshold,
     severity: Severity.error,
     threshold: 4,
@@ -46,7 +46,8 @@ final class _DepthFinder extends RecursiveAstVisitor<void> {
 
   @override
   void visitIfStatement(IfStatement node) {
-    // `else if` は、外側の if と同じ深さに見える。間にラベルがあっても同じ。
+    // An `else if` looks as deep as the outer `if`, even with a label in
+    // between.
     AstNode branch = node;
     while (branch.parent is LabeledStatement) {
       branch = branch.parent!;

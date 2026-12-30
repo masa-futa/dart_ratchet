@@ -4,7 +4,7 @@ import 'package:analyzer/dart/ast/visitor.dart';
 
 import 'source_file.dart';
 
-/// 関数の1単位(仕様 2.1)。
+/// One function as we count them (section 2.1 of the spec).
 final class FunctionUnit {
   const FunctionUnit({
     required this.symbol,
@@ -19,13 +19,14 @@ final class FunctionUnit {
   final int line;
   final int startLine;
 
-  /// 測る範囲。primary constructor は宣言と本体で2つになる。
+  /// What to measure. A primary constructor has two nodes: its declaration and
+  /// its body.
   final List<AstNode> nodes;
 
-  /// 抽象と external では false。
+  /// False for abstract and external functions.
   final bool hasBody;
 
-  /// 引数。getter と変数では null。
+  /// Null for getters and variables.
   final FormalParameterList? parameters;
 }
 
@@ -144,7 +145,8 @@ final class _Collector {
         startLine: variable == variables.variables.first
             ? file.startLineOf(node)
             : file.lineOf(variable.name),
-        // 1つだけの宣言では、名前より前の型や修飾子も測る。
+        // If it declares only one variable, also measure the type and modifiers
+        // before the name.
         nodes: [variables.variables.length == 1 ? node : variable],
         hasBody: true,
       );

@@ -1,3 +1,3 @@
 ## 0.1.0-dev
 
-- 開発中。
+- In development.

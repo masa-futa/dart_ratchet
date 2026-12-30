@@ -10,7 +10,7 @@ import 'package:test/test.dart';
 SourceFile parse(String content, {String path = 'lib/a.dart'}) =>
     parseSource(path: path, content: content);
 
-/// symbol ごとの値。
+/// Value by symbol.
 Map<String, int> measure(
   Metric metric,
   String content, {
@@ -23,7 +23,7 @@ Map<String, int> measure(
     m.symbol: m.value,
 };
 
-/// 一時ディレクトリに作るプロジェクト。
+/// A project in a temporary directory.
 final class TestProject {
   TestProject(Map<String, String> files)
     : root = Directory.systemTemp.createTempSync('dart_ratchet_test_') {

@@ -7,14 +7,14 @@ import 'package:test/test.dart';
 const _descriptors = [
   MetricDescriptor(
     id: 'cyclomatic-complexity',
-    label: '複雑度',
+    label: 'Complexity',
     kind: MetricKind.threshold,
     severity: Severity.error,
     threshold: 15,
   ),
   MetricDescriptor(
     id: 'max-nesting',
-    label: 'ネスト',
+    label: 'Nesting',
     kind: MetricKind.threshold,
     severity: Severity.error,
     threshold: 4,
@@ -43,7 +43,7 @@ Config _parse(String source) =>
     parseConfig(source, name: 'quality.yaml', descriptors: _descriptors);
 
 void main() {
-  test('差分だけを recommended に重ねる', () {
+  test('applies only the differences on top of recommended', () {
     final config = _parse('''
 extends: recommended
 paths: [lib, tool]
@@ -73,24 +73,30 @@ metrics:
     expect(config.exclude, ['**.g.dart', '**.freezed.dart', 'lib/legacy/**']);
   });
 
-  test('既定で無効な指標は、書いたときだけ測る', () {
-    bool enabled(String source) => _parse(source).metrics[2].enabled;
-    expect(enabled(''), isFalse);
-    expect(enabled('metrics: {lcom4: true}'), isTrue);
-    expect(enabled('metrics: {lcom4: {threshold: 2}}'), isTrue);
-    expect(enabled('metrics: {lcom4: false}'), isFalse);
-  });
+  test(
+    'a metric that is off by default is measured only if the config sets it',
+    () {
+      bool enabled(String source) => _parse(source).metrics[2].enabled;
+      expect(enabled(''), isFalse);
+      expect(enabled('metrics: {lcom4: true}'), isTrue);
+      expect(enabled('metrics: {lcom4: {threshold: 2}}'), isTrue);
+      expect(enabled('metrics: {lcom4: false}'), isFalse);
+    },
+  );
 
-  test('空なら recommended のまま', () {
-    expect(_parse('# コメントだけ').metrics.first.threshold, 15);
+  test('an empty config is the same as recommended', () {
+    expect(_parse('# Only a comment').metrics.first.threshold, 15);
   });
 
   for (final (source, message) in [
     ('extends: strict', 'quality.yaml:1: extends'),
-    ('\nmetric: {}', 'quality.yaml:2: 設定 に "metric" はありません'),
-    ('metrics:\n  foo: false', 'quality.yaml:2: metrics に "foo" はありません'),
-    ('metrics:\n  lcom4: 3', 'quality.yaml:2: lcom4 には'),
-    ('metrics:\n  lcom4:\n    limit: 3', 'quality.yaml:3: lcom4 に "limit"'),
+    ('\nmetric: {}', 'quality.yaml:2: unknown key "metric" in the config'),
+    ('metrics:\n  foo: false', 'quality.yaml:2: unknown key "foo" in metrics'),
+    ('metrics:\n  lcom4: 3', 'quality.yaml:2: lcom4 must be'),
+    (
+      'metrics:\n  lcom4:\n    limit: 3',
+      'quality.yaml:3: unknown key "limit" in lcom4',
+    ),
     ('metrics:\n  lcom4:\n    threshold: "3"', 'quality.yaml:3: threshold'),
     ('metrics:\n  lcom4:\n    threshold: -1', 'quality.yaml:3: threshold'),
     ('metrics:\n  lcom4:\n    severity: info', 'quality.yaml:3: severity'),
@@ -98,21 +104,24 @@ metrics:
       'metrics:\n  lcom4:\n    shared-fields: a',
       'quality.yaml:3: shared-fields',
     ),
-    ('metrics:\n  null-assertion:\n    threshold: 1', 'に "threshold" はありません'),
-    ('exclude: ["["]', 'glob として読めません'),
-    ("exclude: ['{,lib/}a.dart']", 'glob として読めません'),
-    ("exclude: ['./lib/**']", 'どのファイルにも当たりません'),
-    ("exclude: ['/lib/**']", 'どのファイルにも当たりません'),
-    ("exclude: ['lib/x/']", 'どのファイルにも当たりません'),
-    (r"exclude: ['lib\**']", 'どのファイルにも当たりません'),
+    (
+      'metrics:\n  null-assertion:\n    threshold: 1',
+      'unknown key "threshold" in null-assertion',
+    ),
+    ('exclude: ["["]', 'is not a valid glob'),
+    ("exclude: ['{,lib/}a.dart']", 'is not a valid glob'),
+    ("exclude: ['./lib/**']", 'can never match a file'),
+    ("exclude: ['/lib/**']", 'can never match a file'),
+    ("exclude: ['lib/x/']", 'can never match a file'),
+    (r"exclude: ['lib\**']", 'can never match a file'),
     ('paths: []', 'quality.yaml:1: paths'),
     ("paths: ['']", 'quality.yaml:1: paths'),
     ('exclude: &a [x]\nmetrics: *a', 'quality.yaml:2: metrics'),
     ('exclude: [1]', 'quality.yaml:1: exclude'),
-    ('- a', 'quality.yaml:1: 設定 は'),
-    ('a: [', 'YAML として読めません'),
+    ('- a', 'quality.yaml:1: the config must be'),
+    ('a: [', 'not valid YAML'),
   ]) {
-    test('誤りを断る: ${source.replaceAll('\n', r'\n')}', () {
+    test('rejects ${source.replaceAll('\n', r'\n')}', () {
       expect(
         () => _parse(source),
         throwsA(

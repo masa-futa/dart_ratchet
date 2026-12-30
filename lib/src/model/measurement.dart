@@ -1,7 +1,7 @@
-/// 行番号を使わない照合キー。
+/// Identifies a measurement without its line number.
 typedef MeasurementKey = (String metric, String file, String symbol);
 
-/// 1つの指標を1か所で測った値。
+/// The value of one metric at one place.
 final class Measurement {
   const Measurement({
     required this.metric,
@@ -17,34 +17,36 @@ final class Measurement {
 
   final String metric;
 
-  /// ルートからの相対パス。区切りは `/`。
+  /// Path relative to the root, separated by `/`.
   final String file;
 
-  /// 宣言の名前。ファイル単位の指標では空。
+  /// Name of the declaration. Empty for per-file metrics.
   final String symbol;
 
-  /// 宣言の名前の行。
+  /// Line of the declaration's name.
   final int line;
 
-  /// 宣言の最初の行(アノテーションを含む)。除外コメントの照合に使い、出力しない。
+  /// First line of the declaration, including annotations. Used to match
+  /// suppression comments and never written out.
   final int startLine;
 
   final int value;
 
-  /// 分岐元での値。
+  /// The value at the base commit.
   final int? before;
 
-  /// ファイル単位の指標の出現行。
+  /// Lines of the occurrences, for per-file metrics.
   final List<int> occurrences;
 
-  /// 値の理由。
+  /// Why the value is what it is.
   final List<String> details;
 
   MeasurementKey get key => (metric, file, symbol);
 
   Measurement withBefore(int? before) => _copy(before: before);
 
-  /// [lines] の出現を除いた計測値。[line] は残った最初の出現になる。
+  /// The measurement without the occurrences on [lines]. [line] becomes the
+  /// first one left.
   Measurement withoutOccurrences(Set<int> lines) {
     final rest = [
       for (final line in occurrences)
@@ -75,7 +77,7 @@ final class Measurement {
     details: details,
   );
 
-  /// 出力の並び。file、line、symbol、metric の順。
+  /// Output order: file, line, symbol, metric.
   static int compare(Measurement a, Measurement b) {
     for (final order in [
       a.file.compareTo(b.file),

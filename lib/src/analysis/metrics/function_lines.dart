@@ -7,14 +7,14 @@ import '../function_unit.dart';
 import '../source_file.dart';
 import 'function_metric.dart';
 
-/// 関数の行数。トークンのある行だけを数える。
+/// Function length. Counts only lines that have a token.
 final class FunctionLines extends FunctionMetric {
   const FunctionLines();
 
   @override
   MetricDescriptor get descriptor => const MetricDescriptor(
     id: 'function-lines',
-    label: '関数の行数',
+    label: 'Function length',
     kind: MetricKind.threshold,
     severity: Severity.warning,
     threshold: 50,
@@ -28,7 +28,7 @@ final class FunctionLines extends FunctionMetric {
       final annotations = _AnnotationFinder();
       node.accept(annotations);
       for (final token in _tokens(node, annotations.found)) {
-        // 複数行の文字列は、占める行をすべて数える。
+        // A multi-line string counts every line it covers.
         for (
           var line = file.lineOf(token);
           line <= file.lineAt(token.end);
@@ -42,7 +42,7 @@ final class FunctionLines extends FunctionMetric {
   }
 }
 
-/// アノテーションを飛ばしながら [node] のトークンを順に返す。
+/// Yields the tokens of [node] in order, skipping annotations.
 Iterable<Token> _tokens(AstNode node, Map<Token, Token> annotations) sync* {
   for (
     Token? token = node is AnnotatedNode
@@ -60,7 +60,7 @@ Iterable<Token> _tokens(AstNode node, Map<Token, Token> annotations) sync* {
   }
 }
 
-/// アノテーションの最初のトークンから最後のトークンへの対応。
+/// Maps the first token of each annotation to its last.
 final class _AnnotationFinder extends RecursiveAstVisitor<void> {
   final found = <Token, Token>{};
 

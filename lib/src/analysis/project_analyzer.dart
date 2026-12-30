@@ -23,22 +23,23 @@ final class AnalysisResult {
     required this.measurements,
   });
 
-  /// 計測したファイルの、ルートからの相対パス。
+  /// Paths of the measured files, relative to the root.
   final List<String> files;
   final int excludedFiles;
   final int suppressed;
 
-  /// 除外コメントで値が変わったもの。
+  /// Measurements whose value changed because of a suppression comment.
   final Set<MeasurementKey> suppressedKeys;
   final List<Suppression> suppressions;
   final List<Measurement> measurements;
 }
 
-/// [paths] の Dart ファイルを測る。[root] と [paths] は絶対パス。
+/// Measures the Dart files in [paths]. [root] and [paths] are absolute.
 ///
-/// [useSuppressions] が false なら除外コメントを読まず、書き損じも断らない。
+/// If [useSuppressions] is false, does not read suppression comments, and so
+/// does not reject malformed ones either.
 ///
-/// [allowEmpty] なら、ないパスを飛ばし、0ファイルでも続ける。
+/// If [allowEmpty] is true, skips missing paths and accepts having no files.
 AnalysisResult analyzeProject({
   required String root,
   required List<String> paths,
@@ -76,7 +77,7 @@ AnalysisResult analyzeProject({
     );
   }
   if (files.isEmpty && !allowEmpty) {
-    throw RatchetException('計測する Dart ファイルがありません(対象外 $excluded件)');
+    throw RatchetException('no Dart files to measure ($excluded excluded)');
   }
   return AnalysisResult(
     files: files,
@@ -91,7 +92,7 @@ AnalysisResult analyzeProject({
 bool _exists(String path) =>
     FileSystemEntity.typeSync(path) != FileSystemEntityType.notFound;
 
-/// ファイルごとの計測を集める。
+/// Collects the measurements of each file.
 final class _Collector {
   _Collector(Config config, {required this.useSuppressions})
     : _knownMetrics = {for (final m in config.metrics) m.descriptor.id},
@@ -135,7 +136,7 @@ final class _Collector {
 
 String _resolve(String path) {
   if (!_exists(path)) {
-    throw RatchetException('$path がありません');
+    throw RatchetException('$path does not exist');
   }
   return File(path).resolveSymbolicLinksSync();
 }
@@ -144,11 +145,11 @@ String _read(String absolute, String relative) {
   try {
     return File(absolute).readAsStringSync();
   } on FileSystemException catch (e) {
-    throw RatchetException('$relative: 読めません(${e.message})');
+    throw RatchetException('$relative: cannot be read (${e.message})');
   }
 }
 
-/// 重なりを除いた Dart ファイルを、相対パスの順で返す。
+/// Returns the Dart files without duplicates, sorted by relative path.
 List<(String absolute, String relative)> _dartFiles(
   String root,
   List<String> paths,
@@ -158,11 +159,12 @@ List<(String absolute, String relative)> _dartFiles(
       found[p.posix.joinAll(p.split(p.relative(absolute, from: root)))] =
           absolute;
 
-  // 片方だけがリンクを通っても、同じファイルとして扱う。
+  // Treat files as the same even if only one of the two paths goes through a
+  // symlink.
   root = _resolve(root);
   for (final path in paths.map(_resolve)) {
     if (path != root && !p.isWithin(root, path)) {
-      throw RatchetException('$path はルート($root)の外にあります');
+      throw RatchetException('$path is outside the root ($root)');
     }
     switch (FileSystemEntity.typeSync(path)) {
       case FileSystemEntityType.file when path.endsWith('.dart'):
@@ -170,14 +172,14 @@ List<(String absolute, String relative)> _dartFiles(
       case FileSystemEntityType.directory:
         _walk(Directory(path), add);
       default:
-        throw RatchetException('$path は Dart ファイルでもディレクトリでもありません');
+        throw RatchetException('$path is neither a Dart file nor a directory');
     }
   }
   final relatives = found.keys.toList()..sort();
   return [for (final r in relatives) (found[r]!, r)];
 }
 
-/// 隠しディレクトリ、パッケージ直下の `build`、リンクの先は読まない。
+/// Skips hidden directories, `build` directly inside a package, and symlinks.
 void _walk(Directory directory, void Function(String) add) {
   final isPackage = File(p.join(directory.path, 'pubspec.yaml')).existsSync();
   for (final entity in directory.listSync(followLinks: false)) {

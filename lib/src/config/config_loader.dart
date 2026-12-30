@@ -6,9 +6,10 @@ import '../model/failure.dart';
 import '../model/metric_descriptor.dart';
 import 'config.dart';
 
-/// `quality.yaml` の内容を `recommended` に重ねる(仕様 3)。
+/// Applies the contents of `quality.yaml` on top of `recommended` (section 3 of
+/// the spec).
 ///
-/// [name] は誤りの表示に使うファイル名。
+/// [name] is the file name to show in errors.
 Config parseConfig(
   String source, {
   required String name,
@@ -26,12 +27,12 @@ final class _ConfigParser {
     if (root.value == null) return preset;
     final fields = _fields(
       (line: 1, node: root),
-      '設定',
+      'the config',
       const {'extends', 'paths', 'exclude', 'metrics'},
     );
     if (fields['extends'] case final field?
         when field.node.value != 'recommended') {
-      _fail(field, 'extends に書けるのは recommended だけです');
+      _fail(field, 'extends must be recommended');
     }
     return Config(
       paths: _maybe(fields['paths'], _paths),
@@ -45,7 +46,7 @@ final class _ConfigParser {
       return loadYamlNode(source);
     } on YamlException catch (e) {
       final line = e.span == null ? '' : ':${e.span!.start.line + 1}';
-      throw RatchetException('$name$line: YAML として読めません: ${e.message}');
+      throw RatchetException('$name$line: not valid YAML: ${e.message}');
     }
   }
 
@@ -65,7 +66,7 @@ final class _ConfigParser {
       return base.copyWith(enabled: enabled);
     }
     if (field.node is! YamlMap) {
-      _fail(field, '${descriptor.id} には true、false、または設定を書いてください');
+      _fail(field, '${descriptor.id} must be true, false or a map of settings');
     }
     final hasThreshold = descriptor.kind == MetricKind.threshold;
     final fields = _fields(field, descriptor.id, {
@@ -73,7 +74,7 @@ final class _ConfigParser {
       'severity',
       ...descriptor.options.keys,
     });
-    // 設定を書いた指標は、既定で無効でも測る。
+    // Writing settings for a metric enables it, even if it is off by default.
     return base.copyWith(
       enabled: true,
       threshold: _maybe(fields['threshold'], _threshold),
@@ -87,17 +88,17 @@ final class _ConfigParser {
 
   int _threshold(_Field field) => switch (field.node.value) {
     final int value when value >= 0 => value,
-    _ => _fail(field, 'threshold は 0 以上の整数にしてください'),
+    _ => _fail(field, 'threshold must be an integer of 0 or more'),
   };
 
   Severity _severity(_Field field) =>
       Severity.values.asNameMap()[field.node.value] ??
-      _fail(field, 'severity は error か warning にしてください');
+      _fail(field, 'severity must be error or warning');
 
   List<String> _paths(_Field field) {
     final paths = _strings(field, 'paths');
     if (paths.isEmpty || paths.any((path) => path.trim().isEmpty)) {
-      _fail(field, 'paths には計測するパスを1つ以上書いてください');
+      _fail(field, 'paths must list at least one path to measure');
     }
     return paths;
   }
@@ -108,15 +109,15 @@ final class _ConfigParser {
       if (_neverMatches.hasMatch(pattern)) {
         _fail(
           field,
-          'exclude の "$pattern" はどのファイルにも当たりません。'
-          'ルートからの相対パスで "lib/x/**" のように書いてください',
+          'exclude pattern "$pattern" can never match a file. '
+          'Write it relative to the root, like "lib/x/**"',
         );
       }
       try {
-        // 照合して初めて分かる誤りもある。
+        // Some mistakes only show up when matching.
         Glob(pattern, context: p.posix).matches('lib/a.dart');
       } on Object {
-        _fail(field, 'exclude の "$pattern" は glob として読めません');
+        _fail(field, 'exclude pattern "$pattern" is not a valid glob');
       }
     }
     return patterns;
@@ -127,17 +128,19 @@ final class _ConfigParser {
     if (node is YamlList && node.every((item) => item is String)) {
       return node.cast<String>().toList();
     }
-    _fail(field, '$key には文字列のリストを書いてください');
+    _fail(field, '$key must be a list of strings');
   }
 
-  /// キーを [allowed] と照らし、キーごとの値を返す。
+  /// Checks the keys against [allowed] and returns the value for each key.
   Map<String, _Field> _fields(
     _Field parent,
     String owner,
     Set<String> allowed,
   ) {
     final node = parent.node;
-    if (node is! YamlMap) _fail(parent, '$owner は「キー: 値」の形で書いてください');
+    if (node is! YamlMap) {
+      _fail(parent, '$owner must be a map of keys to values');
+    }
     final fields = <String, _Field>{};
     for (final MapEntry(:key, :value) in node.nodes.entries) {
       final keyNode = key as YamlNode;
@@ -145,8 +148,8 @@ final class _ConfigParser {
       if (!allowed.contains(keyNode.value)) {
         _fail(
           field,
-          '$owner に "${keyNode.value}" はありません'
-          '(使えるもの: ${allowed.join(', ')})',
+          'unknown key "${keyNode.value}" in $owner '
+          '(available: ${allowed.join(', ')})',
         );
       }
       fields['${keyNode.value}'] = field;
@@ -158,12 +161,14 @@ final class _ConfigParser {
       throw RatchetException('$name:${field.line}: $message');
 }
 
-/// 値と、そのキーの行。エイリアスの値は、位置がアンカーの側になるため別に持つ。
+/// A value and the line of its key. The line is kept separately because the
+/// position of an aliased value is that of its anchor.
 typedef _Field = ({int line, YamlNode node});
 
-/// 先頭の `./` と `/`、末尾の `/`、`\`。相対パスには現れない。
+/// A leading `./` or `/`, a trailing `/`, or a `\`. None of these appear in
+/// relative paths.
 final _neverMatches = RegExp(r'^\.?/|/$|\\');
 
-/// 書かれていないキーでは null。
+/// Null if the key is not present.
 T? _maybe<T>(_Field? field, T Function(_Field) read) =>
     field == null ? null : read(field);

@@ -2,5 +2,5 @@
 build/
 coverage/
 .DS_Store
-analyze.json
-tests.json
+/analyze.json
+/tests.json

@@ -1,7 +1,8 @@
 import '../model/measurement.dart';
 import '../model/report.dart';
 
-/// 比べる相手の値。判定の基準か、「変更前」。
+/// Values to compare against: either the reference for the decision, or the
+/// "Before" values.
 final class Reference {
   const Reference({required this.metrics, required this.values});
 
@@ -12,7 +13,8 @@ final class Reference {
       },
       values = {for (final m in report.measurements) m.key: m.value};
 
-  /// 値を作ったときに有効だった指標。ほかの指標は「基準がない」とみなす。
+  /// Metrics that were enabled when the values were recorded. Any other metric
+  /// counts as having no reference.
   final Set<String> metrics;
   final Map<MeasurementKey, int> values;
 

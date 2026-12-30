@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import '../version.dart';
 
-/// よく変わり、複雑なファイル。
+/// A file that is complex and changes often.
 final class Hotspot {
   const Hotspot({
     required this.file,
@@ -13,19 +13,19 @@ final class Hotspot {
   final String file;
   final int changes;
 
-  /// ファイル内の循環的複雑度の合計。
+  /// Total cyclomatic complexity of the file.
   final int complexity;
 
   int get score => changes * complexity;
 
-  /// 得点の高い順。同点はパスの順。
+  /// Highest score first, then by path.
   static int compare(Hotspot a, Hotspot b) {
     final order = b.score.compareTo(a.score);
     return order != 0 ? order : a.file.compareTo(b.file);
   }
 }
 
-/// 得点のある上位 [top] 件。
+/// The [top] files with the highest scores.
 List<Hotspot> rankHotspots({
   required Map<String, int> complexities,
   required Map<String, int> changes,
@@ -39,7 +39,7 @@ List<Hotspot> rankHotspots({
   return hotspots.take(top).toList();
 }
 
-/// `hotspots` の結果。JSON の形式は docs/json-schema.md。
+/// The result of `hotspots`. doc/json-schema.md describes the JSON.
 final class HotspotsReport {
   const HotspotsReport({
     required this.files,
@@ -55,11 +55,11 @@ final class HotspotsReport {
   final int excludedFiles;
   final bool isShallow;
 
-  /// 数え始めた日。null なら履歴の全部。
+  /// The day counting starts. Null means all history.
   final String? since;
   final List<Hotspot> hotspots;
 
-  /// 末尾に改行を付けた JSON。
+  /// JSON with a trailing newline.
   String encode() =>
       '${const JsonEncoder.withIndent('  ').convert(_toJson())}\n';
 

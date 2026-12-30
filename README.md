@@ -63,10 +63,10 @@ PRs from forks get no comments, because GitHub does not grant them write permiss
 
 ## Documentation
 
-- Getting started: [docs/getting-started.md](docs/getting-started.md)
-- Guide for AI agents: [docs/ai-guide.md](docs/ai-guide.md)
-- JSON format: [docs/json-schema.md](docs/json-schema.md)
-- Specification: [docs/specification.md](docs/specification.md)
-- How the thresholds were chosen: [docs/calibration.md](docs/calibration.md)
-- Decision on dependency rules: [docs/decisions/dependency-rules.md](docs/decisions/dependency-rules.md)
+- Getting started: [doc/getting-started.md](doc/getting-started.md)
+- Guide for AI agents: [doc/ai-guide.md](doc/ai-guide.md)
+- JSON format: [doc/json-schema.md](doc/json-schema.md)
+- Specification: [doc/specification.md](doc/specification.md)
+- How the thresholds were chosen: [doc/calibration.md](doc/calibration.md)
+- Decision on dependency rules: [doc/decisions/dependency-rules.md](doc/decisions/dependency-rules.md)
 - Workflow and review criteria: [CONTRIBUTING.md](CONTRIBUTING.md)

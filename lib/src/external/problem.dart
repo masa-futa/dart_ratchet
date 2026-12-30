@@ -1,6 +1,6 @@
 import '../model/failure.dart';
 
-/// ほかのツールが見つけた失敗の1件。
+/// One failure found by another tool.
 final class Problem {
   const Problem({
     required this.title,
@@ -9,17 +9,18 @@ final class Problem {
     this.line,
   });
 
-  /// 診断の名前、またはテストの名前。
+  /// The name of the diagnostic or of the test.
   final String title;
 
   final String message;
 
-  /// ルートからの相対パス。分からなければ空。
+  /// Path relative to the root. Empty if unknown.
   final String file;
 
   final int? line;
 
-  /// 出力の並び。テストは並列に動き、終わる順が毎回変わる。
+  /// Output order. Needed because tests run in parallel and finish in a
+  /// different order each time.
   static int compare(Problem a, Problem b) {
     for (final order in [
       a.file.compareTo(b.file),
@@ -33,19 +34,22 @@ final class Problem {
   }
 }
 
-/// [read] の形式の違いによる失敗を [RatchetException] にそろえる。
+/// Turns every failure caused by an unexpected format in [read] into a
+/// [RatchetException].
 T readFormat<T>(T Function() read) {
   try {
     return read();
   } on FormatException catch (e) {
-    throw RatchetException('JSON として読めません(${e.message})');
+    throw RatchetException('not valid JSON (${e.message})');
   } on TypeError {
-    // 型の違いはキャストの失敗として現れる。
-    throw const RatchetException('想定した形式ではありません');
+    // A value of the wrong type shows up as a failed cast.
+    throw const RatchetException('not in the expected format');
   } on UnsupportedError {
-    // `file://host/x` のような、パスに直せない URL。
-    throw const RatchetException('パスに直せない URL が含まれています');
+    // A URL that cannot be converted to a path, such as `file://host/x`.
+    throw const RatchetException(
+      'contains a URL that cannot be converted to a path',
+    );
   } on ArgumentError {
-    throw const RatchetException('知らない値が含まれています');
+    throw const RatchetException('contains an unknown value');
   }
 }

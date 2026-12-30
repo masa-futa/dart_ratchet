@@ -5,7 +5,7 @@ import 'package:path/path.dart' as p;
 
 import '../model/failure.dart';
 
-/// 変更の履歴。
+/// The history of changes.
 final class ChangeHistory {
   const ChangeHistory({
     required this.changes,
@@ -13,20 +13,23 @@ final class ChangeHistory {
     required this.isShallow,
   });
 
-  /// ルートからの相対パス(区切りは `/`)ごとの、触れたコミットの数。
+  /// Number of commits that touched each file, by path relative to the root and
+  /// separated by `/`.
   final Map<String, int> changes;
 
-  /// 今 Git が管理しているファイル。
+  /// Files that Git tracks now.
   final Set<String> tracked;
 
-  /// 浅い clone で、履歴の一部しかない。
+  /// Whether this is a shallow clone, with only part of the history.
   final bool isShallow;
 }
 
-/// [root] より下の変更を数える。[since] は `YYYY-MM-DD` で、UTC の0時から。
+/// Counts the changes below [root]. [since] is `YYYY-MM-DD` and starts at 00:00
+/// UTC.
 ChangeHistory readHistory(String root, {String? since}) {
   final shallow = _git(root, ['rev-parse', '--is-shallow-repository']);
-  // パスで絞ると、枝の片方のコミットが省かれて数が変わる。絞らず --relative に任せる。
+  // Filtering by path would simplify the history: commits on one side of a
+  // merge can be left out, which changes the counts. Use --relative instead.
   final log = _git(root, [
     'log',
     '--no-show-signature',
@@ -36,7 +39,7 @@ ChangeHistory readHistory(String root, {String? since}) {
     '-z',
     '--relative',
     '--format=',
-    // --since は、古い日時のコミットに当たると、その先をたどらない。
+    // --since stops walking at the first commit that is too old.
     if (since != null) '--since-as-filter=${since}T00:00:00Z',
   ]);
   final changes = <String, int>{};
@@ -50,15 +53,17 @@ ChangeHistory readHistory(String root, {String? since}) {
   );
 }
 
-/// [parent] から、対象のリポジトリを差し替える変数を除く。
+/// Removes the variables that redirect Git to another repository from [parent].
 ///
-/// Git のフックの中では `GIT_DIR` などが設定され、別のリポジトリを読んでしまう。
+/// Git hooks run with `GIT_DIR` and others set, which would make us read the
+/// wrong repository.
 Map<String, String> gitEnvironment(Map<String, String> parent) => {
   for (final MapEntry(:key, :value) in parent.entries)
     if (!_repositoryVariables.contains(key.toUpperCase())) key: value,
 };
 
-/// `git rev-parse --local-env-vars` のうち、設定を渡すもの(`GIT_CONFIG_*`)以外。
+/// `git rev-parse --local-env-vars`, minus those that pass settings
+/// (`GIT_CONFIG_*`).
 const _repositoryVariables = {
   'GIT_ALTERNATE_OBJECT_DIRECTORIES',
   'GIT_COMMON_DIR',
@@ -74,23 +79,26 @@ const _repositoryVariables = {
   'GIT_WORK_TREE',
 };
 
-/// 利用者の設定で、出力が変わったり、別のプログラムが動いたりしないようにする。
+/// Keeps the user's settings from changing the output or running other
+/// programs.
 const _fixedSettings = [
   ...['-c', 'log.showRoot=true'],
   ...['-c', 'diff.orderFile=/dev/null'],
   ...['-c', 'core.fsmonitor=false'],
-  // 計測するファイルに紛れた bare リポジトリの設定を読まない。
+  // Do not read the config of a bare repository hidden among the measured
+  // files.
   ...['-c', 'safe.bareRepository=explicit'],
 ];
 
-/// Windows は PATH より先に今のディレクトリを探すので、計測するプロジェクトの
-/// `git.exe` を実行しないよう、PATH の絶対パスから選ぶ。
+/// Windows searches the current directory before PATH. Pick Git from the
+/// absolute paths in PATH, so that we never run a `git.exe` that belongs to the
+/// project being measured.
 String _executable() => Platform.isWindows
     ? findOnPath('git.exe', Platform.environment['PATH'] ?? '', p.windows) ??
-          (throw const RatchetException('git が見つかりません'))
+          (throw const RatchetException('git was not found'))
     : 'git';
 
-/// [path] のうち絶対パスのディレクトリだけから [name] を探す。
+/// Looks for [name] only in those directories of [path] that are absolute.
 String? findOnPath(String name, String path, p.Context context) {
   final separator = context.style == p.Style.windows ? ';' : ':';
   for (final directory in path.split(separator)) {
@@ -110,7 +118,7 @@ String _git(String root, List<String> arguments) {
       workingDirectory: root,
       environment: {
         ...gitEnvironment(Platform.environment),
-        // 履歴を読むだけで、リモートに接続しない。
+        // Only read the history. Never connect to a remote.
         'GIT_NO_LAZY_FETCH': '1',
       },
       includeParentEnvironment: false,
@@ -118,14 +126,16 @@ String _git(String root, List<String> arguments) {
       stderrEncoding: null,
     );
   } on ProcessException catch (e) {
-    throw RatchetException('git を実行できません(${e.message})');
+    throw RatchetException('cannot run git (${e.message})');
   }
   if (result.exitCode != 0) {
-    throw RatchetException('git の履歴を読めません: ${_decode(result.stderr).trim()}');
+    throw RatchetException(
+      'cannot read the git history: ${_decode(result.stderr).trim()}',
+    );
   }
   return _decode(result.stdout);
 }
 
-/// UTF-8 でない名前のファイルが履歴にあっても止めない。
+/// Tolerates files in the history whose names are not valid UTF-8.
 String _decode(Object? bytes) =>
     utf8.decode(bytes! as List<int>, allowMalformed: true);

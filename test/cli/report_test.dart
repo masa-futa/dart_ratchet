@@ -19,7 +19,7 @@ String _tests({
 }) => [
   {
     'type': 'testStart',
-    'test': {'id': 1, 'name': 'ルール', 'suiteID': 0, 'url': url},
+    'test': {'id': 1, 'name': 'rule', 'suiteID': 0, 'url': url},
   },
   {
     'type': 'testDone',
@@ -37,7 +37,8 @@ String _report({List<Object?> findings = const []}) => jsonEncode({
 });
 
 void main() {
-  test('見本の Markdown と一致し、行へのコメントは失敗の原因だけ', () async {
+  test('matches the sample Markdown, and comments only on the causes of the '
+      'failure', () async {
     final project = TestProject({'report.json': _fixture('report.json')});
     for (final name in ['analyze.json', 'tests.jsonl']) {
       project.write(
@@ -65,7 +66,7 @@ void main() {
         'line': 42,
         'body':
             '`CartNotifier.applyCoupon`: '
-            '循環的複雑度が18です(12 → 18、上限 15)',
+            'Cyclomatic complexity is 18 (12 → 18, limit 15)',
         'marker':
             '<!-- dart_ratchet:line cyclomatic-complexity '
             'lib/cart_notifier.dart CartNotifier.applyCoupon -->',
@@ -73,23 +74,26 @@ void main() {
     ]);
   });
 
-  test('渡さないチェックは表に出さず、すべて合格なら 0', () async {
-    final project = TestProject({'r.json': _report()});
-    final result = await project.run(['report', '--input=r.json']);
-    expect(result.code, 0);
-    expect(result.out, '''
+  test(
+    'leaves out checks that were not given, and gives 0 if all pass',
+    () async {
+      final project = TestProject({'r.json': _report()});
+      final result = await project.run(['report', '--input=r.json']);
+      expect(result.code, 0);
+      expect(result.out, '''
 ${summaryMarker('')}
-## ✅ 品質チェック: 問題ありません
+## ✅ Quality check: no problems
 
-| チェック | 結果 | 詳細 |
+| Check | Result | Details |
 | --- | --- | --- |
-| 品質指標 | ✅ | 悪化なし |
+| Quality metrics | ✅ | No regressions |
 
-無効な指標: `lcom4` / 除外コメント: 1件
+Disabled metrics: `lcom4` / Suppression comments: 1
 ''');
-  });
+    },
+  );
 
-  test('ほかのチェックだけが失敗したら 1', () async {
+  test('gives 1 if only another check failed', () async {
     final project = TestProject({
       'r.json': _report(),
       'a.json': _cleanAnalyze,
@@ -102,17 +106,20 @@ ${summaryMarker('')}
       '--arch-tests=t.jsonl',
     ]);
     expect(result.code, 1);
-    expect(result.out, contains('## ❌ 品質チェック: 失敗したチェックがあります'));
-    expect(result.out, contains('| dart analyze | ✅ | 問題なし |'));
-    expect(result.out, contains('| 依存ルール | ❌ | 違反1件 |'));
-    expect(result.out, contains('### 依存ルールの違反\n\n- `ルール`\n'));
+    expect(result.out, contains('## ❌ Quality check: some checks failed'));
+    expect(result.out, contains('| dart analyze | ✅ | No issues |'));
+    expect(result.out, contains('| Dependency rules | ❌ | 1 violation |'));
+    expect(
+      result.out,
+      contains('### Dependency rule violations\n\n- `rule`\n'),
+    );
   });
 
-  test('テストが 0 件、または実行の失敗は、合格にしない', () async {
+  test('does not pass if no tests ran or the run failed', () async {
     for (final (source, detail) in [
-      ('{"type":"done","success":true}', 'テストが1件も実行されていません'),
-      (_tests(hidden: true), 'テストが1件も実行されていません'),
-      (_tests(success: false), '実行が失敗で終わりました、1件成功'),
+      ('{"type":"done","success":true}', 'No tests ran'),
+      (_tests(hidden: true), 'No tests ran'),
+      (_tests(success: false), 'The run failed, 1 passed'),
     ]) {
       final project = TestProject({'r.json': _report(), 't.jsonl': source});
       final result = await project.run([
@@ -121,57 +128,71 @@ ${summaryMarker('')}
         '--tests=t.jsonl',
       ]);
       expect(result.code, 1, reason: detail);
-      expect(result.out, contains('| テスト | ❌ | $detail |'));
+      expect(result.out, contains('| Tests | ❌ | $detail |'));
     }
   });
 
-  test('読めない入力は、失敗があっても 2。要約は書く', () async {
-    for (final (option, name, source) in [
-      ('analyze', 'dart analyze', null),
-      ('analyze', 'dart analyze', ''),
-      ('analyze', 'dart analyze', '{"version":2,"diagnostics":[]}'),
-      ('analyze', 'dart analyze', '{"version":1}'),
-      ('tests', 'テスト', ''),
-      ('tests', 'テスト', _tests(success: null)),
-      ('tests', 'テスト', _tests().split('\n').take(2).join('\n')),
-      ('tests', 'テスト', '${_tests().split('\n').first}\n{"type":"te'),
-      ('arch-tests', '依存ルール', '[]'),
-      for (final url in ['file://host/x', 'file:///a?q'])
-        ('tests', 'テスト', _tests(result: 'failure', url: url)),
-    ]) {
-      final project = TestProject({'report.json': _fixture('report.json')});
-      if (source != null) project.write('x', source);
+  test(
+    'gives 2 for unreadable input even if there are failures, but writes the '
+    'summary',
+    () async {
+      for (final (option, name, source) in [
+        ('analyze', 'dart analyze', null),
+        ('analyze', 'dart analyze', ''),
+        ('analyze', 'dart analyze', '{"version":2,"diagnostics":[]}'),
+        ('analyze', 'dart analyze', '{"version":1}'),
+        ('tests', 'Tests', ''),
+        ('tests', 'Tests', _tests(success: null)),
+        ('tests', 'Tests', _tests().split('\n').take(2).join('\n')),
+        ('tests', 'Tests', '${_tests().split('\n').first}\n{"type":"te'),
+        ('arch-tests', 'Dependency rules', '[]'),
+        for (final url in ['file://host/x', 'file:///a?q'])
+          ('tests', 'Tests', _tests(result: 'failure', url: url)),
+      ]) {
+        final project = TestProject({'report.json': _fixture('report.json')});
+        if (source != null) project.write('x', source);
+        final result = await project.run([
+          'report',
+          '--input=report.json',
+          '--$option=x',
+        ]);
+        expect(result.code, 2, reason: '$option $source');
+        expect(result.err, contains('--$option x: '));
+        expect(result.err, isNot(contains('Internal error')));
+        expect(result.out, startsWith('${summaryMarker('')}\n'));
+        expect(
+          result.out,
+          contains('| $name | ❌ | Could not read the results |'),
+        );
+        expect(result.out, contains('### Must fix'));
+      }
+    },
+  );
+
+  test(
+    'writes the summary and an empty list of comments even if the check result '
+    'is unreadable',
+    () async {
+      final project = TestProject({'r.json': '{}', 'a.json': _cleanAnalyze});
       final result = await project.run([
         'report',
-        '--input=report.json',
-        '--$option=x',
+        '--input=r.json',
+        '--analyze=a.json',
+        '--annotations=n.json',
       ]);
-      expect(result.code, 2, reason: '$option $source');
-      expect(result.err, contains('--$option x: '));
-      expect(result.err, isNot(contains('内部エラー')));
-      expect(result.out, startsWith('${summaryMarker('')}\n'));
-      expect(result.out, contains('| $name | ❌ | 結果を読めませんでした |'));
-      expect(result.out, contains('### 修正が必要'));
-    }
-  });
+      expect(result.code, 2);
+      expect(
+        result.out,
+        contains('| Quality metrics | ❌ | Could not read the results |'),
+      );
+      expect(result.out, contains('| dart analyze | ✅ | No issues |'));
+      expect(jsonDecode(project.read('n.json')), isEmpty);
+    },
+  );
 
-  test('check の結果を読めなくても、要約と空のコメント一覧を書く', () async {
-    final project = TestProject({'r.json': '{}', 'a.json': _cleanAnalyze});
-    final result = await project.run([
-      'report',
-      '--input=r.json',
-      '--analyze=a.json',
-      '--annotations=n.json',
-    ]);
-    expect(result.code, 2);
-    expect(result.out, contains('| 品質指標 | ❌ | 結果を読めませんでした |'));
-    expect(result.out, contains('| dart analyze | ✅ | 問題なし |'));
-    expect(jsonDecode(project.read('n.json')), isEmpty);
-  });
-
-  test('--input がなければ使い方の誤り', () async {
+  test('a missing --input is a usage error', () async {
     final result = await TestProject({}).run(['report']);
     expect(result.code, 2);
-    expect(result.err, contains('--input を指定してください'));
+    expect(result.err, contains('--input is required.'));
   });
 }

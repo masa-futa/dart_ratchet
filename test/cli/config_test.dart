@@ -5,7 +5,7 @@ import '../support.dart';
 const _bad = 'void f(int a, int b, int c, int d, int e, int g) {}\n';
 
 void main() {
-  test('設定の error と threshold で合否が変わる', () async {
+  test('severity and threshold in the config change the verdict', () async {
     final project = TestProject({
       'lib/a.dart': _bad,
       'quality.yaml': 'metrics: {parameter-count: {severity: error}}',
@@ -18,59 +18,69 @@ void main() {
     expect((await project.run(['check', '--config', 'other.yaml'])).code, 0);
   });
 
-  test('--disable と --only、無効な指標の表示', () async {
+  test('--disable, --only, and the list of disabled metrics', () async {
     final project = TestProject({
       'lib/a.dart': _bad,
       'quality.yaml': 'metrics: {parameter-count: false}',
     });
     final off = await project.run(['check']);
-    expect(off.out, contains('無効な指標: parameter-count'));
-    expect(off.out, contains('警告 0件'));
+    expect(off.out, contains('Disabled metrics: parameter-count'));
+    expect(off.out, contains('0 warnings'));
     final only = await project.run(['check', '--only', 'parameter-count']);
-    expect(only.out, contains('警告 1件'));
+    expect(only.out, contains('1 warning,'));
     project.write('quality.yaml', '');
     final disabled = await project.run(['check', '--disable=parameter-count']);
-    expect(disabled.out, contains('警告 0件'));
+    expect(disabled.out, contains('0 warnings'));
   });
 
-  test('除外コメントで外し、件数を表示する', () async {
+  test('a suppression comment suppresses, and is counted in the output', () async {
     final project = TestProject({
-      'lib/a.dart': '// quality:ignore parameter-count -- 外部の形に合わせる\n$_bad',
+      'lib/a.dart':
+          '// quality:ignore parameter-count -- matches an external API\n$_bad',
     });
     final result = await project.run(['check']);
-    expect(result.out, contains('警告 0件'));
-    expect(result.out, contains('除外コメント: 1件(外した計測 1件)'));
+    expect(result.out, contains('0 warnings'));
+    expect(
+      result.out,
+      contains('Suppression comments: 1 (1 measurement suppressed)'),
+    );
   });
 
-  test('paths を測り、渡したパスを優先する', () async {
-    final project = TestProject({
-      'lib/a.dart': '',
-      'tool/b.dart': _bad,
-      'quality.yaml': 'paths: [tool]',
-    });
-    expect((await project.run(['check'])).out, contains('警告 1件'));
-    expect((await project.run(['check', 'lib'])).out, contains('警告 0件'));
-  });
+  test(
+    'measures paths from the config, but prefers paths given as arguments',
+    () async {
+      final project = TestProject({
+        'lib/a.dart': '',
+        'tool/b.dart': _bad,
+        'quality.yaml': 'paths: [tool]',
+      });
+      expect((await project.run(['check'])).out, contains('1 warning,'));
+      expect((await project.run(['check', 'lib'])).out, contains('0 warnings'));
+    },
+  );
 
-  test('設定と除外コメントの誤りは 2', () async {
-    final project = TestProject({
-      'lib/a.dart': '',
-      'lib/b.dart': '// quality:ignore parameter-count\nvar a;',
-      'bad.yaml': 'metrics: 1',
-    });
-    for (final arguments in [
-      ['check'],
-      ['check', 'lib/a.dart', '--config', 'bad.yaml'],
-      ['check', 'lib/a.dart', '--config', 'none.yaml'],
-      ['check', 'lib/a.dart', '--only', 'foo'],
-      [
-        'check',
-        'lib/a.dart',
-        '--only=parameter-count',
-        '--disable=parameter-count',
-      ],
-    ]) {
-      expect((await project.run(arguments)).code, 2, reason: '$arguments');
-    }
-  });
+  test(
+    'gives 2 for mistakes in the config or in suppression comments',
+    () async {
+      final project = TestProject({
+        'lib/a.dart': '',
+        'lib/b.dart': '// quality:ignore parameter-count\nvar a;',
+        'bad.yaml': 'metrics: 1',
+      });
+      for (final arguments in [
+        ['check'],
+        ['check', 'lib/a.dart', '--config', 'bad.yaml'],
+        ['check', 'lib/a.dart', '--config', 'none.yaml'],
+        ['check', 'lib/a.dart', '--only', 'foo'],
+        [
+          'check',
+          'lib/a.dart',
+          '--only=parameter-count',
+          '--disable=parameter-count',
+        ],
+      ]) {
+        expect((await project.run(arguments)).code, 2, reason: '$arguments');
+      }
+    },
+  );
 }

@@ -7,7 +7,7 @@ import 'package:test/test.dart';
 
 import '../support.dart';
 
-/// 複雑度は 1 と 3。
+/// Complexity 1 and 3.
 const _simple = 'void f() {}\n';
 const _branchy = 'void f(bool a, bool b) { if (a) {} if (b) {} }\n';
 
@@ -33,7 +33,7 @@ void _init(TestProject project) {
   _git(project.root.path, ['config', 'user.email', 'test@example.com']);
 }
 
-/// [files] を書いて1つのコミットにする。
+/// Writes [files] and commits them as one commit.
 void _commit(
   TestProject project,
   Map<String, String> files, {
@@ -60,7 +60,7 @@ Future<Map<String, Object?>> _json(
   return jsonDecode(result.out) as Map<String, Object?>;
 }
 
-/// file、changes、complexity、score の順。
+/// In the order file, changes, complexity, score.
 Future<List<List<Object?>>> _hotspots(
   TestProject project, [
   List<String> arguments = const [],
@@ -72,7 +72,7 @@ Future<List<List<Object?>>> _hotspots(
 ];
 
 void main() {
-  test('変更回数 × 複雑度の合計の順に並べ、同点はパスの順', () async {
+  test('sorts by changes × total complexity, then by path', () async {
     final project = _repository({
       'lib/b.dart': _simple,
       'lib/a.dart': _simple,
@@ -93,14 +93,14 @@ void main() {
     ]);
   });
 
-  test('既定は10件', () async {
+  test('shows 10 by default', () async {
     final project = _repository({
       for (var i = 0; i < 11; i++) 'lib/$i.dart': _simple,
     });
     expect(await _hotspots(project), hasLength(10));
   });
 
-  test('テキストと JSON の形', () async {
+  test('format of the text and the JSON', () async {
     final project = _repository({
       'lib/a.dart': _branchy,
       'lib/a.g.dart': _branchy,
@@ -109,9 +109,9 @@ void main() {
     expect(text.err, isEmpty);
     expect(
       text.out,
-      '1. lib/a.dart: 得点 3(変更 1回 × 複雑度の合計 3)\n'
+      '1. lib/a.dart: score 3 (1 change × total complexity 3)\n'
       '\n'
-      '計測 1ファイル(対象外 1ファイル)/ 期間: 全履歴\n',
+      'Measured 1 file (1 excluded) / Period: all history\n',
     );
     final json = await _json(project, ['--since=2024-01-01']);
     expect(json..remove('tool'), {
@@ -126,14 +126,15 @@ void main() {
     });
   });
 
-  test('--output に書く', () async {
+  test('--output writes to a file', () async {
     final project = _repository({'lib/a.dart': _simple});
     final result = await project.run(['hotspots', '-o', 'out.txt']);
     expect(result.out, isEmpty);
     expect(project.read('out.txt'), contains('lib/a.dart'));
   });
 
-  test('今ないファイル、コミットのないファイル、関数のないファイルは出さない', () async {
+  test('leaves out deleted files, files without commits and files without '
+      'functions', () async {
     final project = _repository({
       'lib/old.dart': _simple,
       'lib/gone.dart': _simple,
@@ -145,13 +146,13 @@ void main() {
       ..write('lib/untracked.dart', _simple);
     _git(project.root.path, ['add', '-u']);
     _git(project.root.path, ['commit', '-q', '-m', 'x']);
-    // 名前を変える前の1回は含めない。
+    // Does not include the commit from before the rename.
     expect(await _hotspots(project), [
       ['lib/new.dart', 1, 1, 1],
     ]);
   });
 
-  test('枝のコミットは数え、マージは数えない', () async {
+  test('counts commits on branches, but not merges', () async {
     final project = _repository({'lib/a.dart': _simple});
     final root = project.root.path;
     _git(root, ['checkout', '-q', '-b', 'side']);
@@ -166,14 +167,17 @@ void main() {
     ]);
   });
 
-  test('日本語と空白を含む名前', () async {
-    final project = _repository({'lib/画面 一覧.dart': _simple});
+  test('file names with Japanese characters and spaces', () async {
+    // "Screen list" in Japanese.
+    const name = 'lib/\u753b\u9762 \u4e00\u89a7.dart';
+    final project = _repository({name: _simple});
     expect(await _hotspots(project), [
-      ['lib/画面 一覧.dart', 1, 1, 1],
+      [name, 1, 1, 1],
     ]);
   });
 
-  test('ルートがリポジトリのサブディレクトリなら、その下だけを数える', () async {
+  test('counts only what is below the root if it is a subdirectory of the '
+      'repository', () async {
     final project = _repository({
       'lib/a.dart': _simple,
       'packages/x/lib/a.dart': _branchy,
@@ -184,7 +188,7 @@ void main() {
     ]);
   });
 
-  test('--since は UTC の0時から数える', () async {
+  test('--since starts at 00:00 UTC', () async {
     final project = _repository();
     _commit(project, {'lib/a.dart': _simple}, date: '2024-01-31T23:59:59Z');
     _commit(project, {'lib/a.dart': _branchy}, date: '2024-02-01T00:00:00Z');
@@ -196,11 +200,11 @@ void main() {
     ]);
     final none = await project.run(['hotspots', '--since=2024-02-02']);
     expect(none.code, 0);
-    expect(none.out, startsWith('変更された、関数のあるファイルはありません\n'));
-    expect(none.out, contains('期間: 2024-02-02 以降'));
+    expect(none.out, startsWith('No changed files contain functions.\n'));
+    expect(none.out, contains('Period: since 2024-02-02'));
   });
 
-  test('--since は、古い日時のコミットの先も数える', () async {
+  test('--since also counts commits behind one with an old date', () async {
     final project = _repository();
     for (final (i, date) in [
       '2026-06-01',
@@ -217,25 +221,32 @@ void main() {
     ]);
   });
 
-  test('Git の記録に同じ名前がないファイルを知らせる', () async {
+  test('reports files whose name Git does not have', () async {
     final project = _repository({'lib/a.dart': _simple})
       ..write('lib/new.dart', _simple);
     final result = await project.run(['hotspots']);
     expect(result.code, 0);
-    expect(result.err, contains('数えていないファイルがあります: lib/new.dart\n'));
+    expect(
+      result.err,
+      contains('Git has no file with the same name: lib/new.dart\n'),
+    );
     _commit(project, {});
     expect((await project.run(['hotspots'])).err, isEmpty);
   });
 
-  test('計測するファイルに紛れた bare リポジトリの設定を読まない', () async {
-    final project = TestProject({'lib/a.dart': _simple});
-    _git(project.root.path, ['init', '-q', '--bare', '.']);
-    final result = await project.run(['hotspots']);
-    expect(result.code, 2);
-    expect(result.err, contains('safe.bareRepository'));
-  });
+  test(
+    'does not read the config of a bare repository hidden among the measured '
+    'files',
+    () async {
+      final project = TestProject({'lib/a.dart': _simple});
+      _git(project.root.path, ['init', '-q', '--bare', '.']);
+      final result = await project.run(['hotspots']);
+      expect(result.code, 2);
+      expect(result.err, contains('safe.bareRepository'));
+    },
+  );
 
-  test('PATH の絶対パスだけから探す', () {
+  test('searches only the absolute paths in PATH', () {
     final project = TestProject({'bin/git': '', 'other/x': ''});
     final root = project.root.path;
     expect(findOnPath('git', '.::bin:$root/other', p.posix), isNull);
@@ -245,19 +256,19 @@ void main() {
     );
   }, testOn: '!windows');
 
-  test('無効にした指標でも測り、除外コメントは効かせない', () async {
+  test('measures even if the metric is disabled or suppressed', () async {
     final project = _repository({
       'quality.yaml': 'metrics: {cyclomatic-complexity: false}',
       'lib/a.dart':
-          '// quality:ignore cyclomatic-complexity -- 理由\n$_branchy'
-          '// quality:ignore 書き損じ\n',
+          '// quality:ignore cyclomatic-complexity -- reason\n$_branchy'
+          '// quality:ignore malformed\n',
     });
     expect(await _hotspots(project), [
       ['lib/a.dart', 1, 3, 3],
     ]);
   });
 
-  test('利用者の git の設定で結果が変わらない', () async {
+  test("the user's git settings do not change the result", () async {
     final project = _repository({'lib/a.dart': _simple});
     for (final (key, value) in [
       ('log.showRoot', 'false'),
@@ -273,7 +284,7 @@ void main() {
     ]);
   });
 
-  test('浅い clone なら標準エラーで伝え、JSON は壊さない', () async {
+  test('reports a shallow clone on stderr and keeps the JSON valid', () async {
     final origin = _repository({'lib/a.dart': _simple});
     _commit(origin, {'lib/a.dart': _branchy});
     final clone = TestProject({});
@@ -284,11 +295,11 @@ void main() {
     ]);
     final result = await clone.run(['hotspots', '--format=json']);
     expect(result.code, 0);
-    expect(result.err, contains('履歴の一部しか見ていません'));
+    expect(result.err, contains('only part of the history was read'));
     expect(jsonDecode(result.out), containsPair('shallow', true));
   });
 
-  test('フックの GIT_DIR に影響されない', () async {
+  test('is not affected by GIT_DIR from a hook', () async {
     final project = _repository({'lib/a.dart': _simple});
     final other = _repository({'lib/a.dart': _simple});
     _commit(other, {'lib/a.dart': _branchy});
@@ -307,24 +318,24 @@ void main() {
       stderrEncoding: utf8,
     );
     expect(result.exitCode, 0, reason: result.stderr as String);
-    expect(result.stdout, contains('変更 1回'));
+    expect(result.stdout, contains('(1 change ×'));
   });
 
-  group('終了コード 2', () {
-    test('Git のリポジトリでない', () async {
+  group('gives 2', () {
+    test('outside a Git repository', () async {
       final result = await TestProject({'lib/a.dart': _simple})
           .run(['hotspots']);
       expect(result.code, 2);
-      expect(result.err, contains('git の履歴を読めません'));
+      expect(result.err, contains('cannot read the git history'));
       expect(result.out, isEmpty);
     });
 
-    test('コミットがない', () async {
+    test('without any commits', () async {
       final project = _repository()..write('lib/a.dart', _simple);
       expect((await project.run(['hotspots'])).code, 2);
     });
 
-    test('設定と構文の誤り', () async {
+    test('for mistakes in the config or the syntax', () async {
       final project = _repository({'lib/a.dart': 'void f( {}\n'});
       expect((await project.run(['hotspots'])).code, 2);
       project

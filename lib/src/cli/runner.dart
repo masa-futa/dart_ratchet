@@ -10,14 +10,14 @@ import 'check_command.dart';
 import 'hotspots_command.dart';
 import 'report_command.dart';
 
-/// 終了コード。
+/// Exit codes.
 abstract final class ExitCodes {
   static const passed = 0;
   static const violation = 1;
   static const failure = 2;
 }
 
-/// CLI を実行して終了コードを返す。
+/// Runs the CLI and returns the exit code.
 Future<int> runCli(
   List<String> arguments, {
   required StringSink out,
@@ -35,20 +35,23 @@ Future<int> runCli(
   } on UsageException catch (e) {
     err.writeln(e);
   } on RatchetException catch (e) {
-    err.writeln('エラー: ${printable(e.message)}');
+    err.writeln('Error: ${printable(e.message)}');
   } on FileSystemException catch (e) {
-    err.writeln('エラー: ${printable('${e.path ?? ''}: ${e.message}')}');
+    err.writeln('Error: ${printable('${e.path ?? ''}: ${e.message}')}');
   } catch (e, stackTrace) {
-    // 想定外の落ち方でも「違反あり」と区別できるようにする。
-    err.writeln('内部エラー: $e\n$stackTrace');
+    // Keep unexpected crashes distinct from "violations found".
+    err.writeln('Internal error: $e\n$stackTrace');
   }
   return ExitCodes.failure;
 }
 
 final class _Runner extends CommandRunner<int> {
   _Runner(this.out)
-    : super('dart_ratchet', 'Dart / Flutter のコード品質を測り、悪化だけを失敗にします。') {
-    argParser.addFlag('version', negatable: false, help: 'バージョンを表示する。');
+    : super(
+        'dart_ratchet',
+        'Measures Dart and Flutter code quality and fails only on regressions.',
+      ) {
+    argParser.addFlag('version', negatable: false, help: 'Print the version.');
   }
 
   final StringSink out;

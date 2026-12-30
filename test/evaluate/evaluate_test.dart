@@ -7,20 +7,20 @@ import 'package:test/test.dart';
 
 const _limit = MetricDescriptor(
   id: 'limit',
-  label: '上限',
+  label: 'Limit',
   kind: MetricKind.threshold,
   severity: Severity.error,
   threshold: 15,
 );
 const _growth = MetricDescriptor(
   id: 'growth',
-  label: '増加',
+  label: 'Growth',
   kind: MetricKind.increase,
   severity: Severity.warning,
 );
 
 void main() {
-  /// [hasReference] が false なら基準そのものがない。
+  /// If [hasReference] is false, there is no reference at all.
   String? status(
     MetricDescriptor metric,
     int value, {
@@ -46,7 +46,7 @@ void main() {
     ).firstOrNull?.status.id;
   }
 
-  group('しきい値を持つ指標', () {
+  group('threshold metric', () {
     for (final (value, base, expected) in [
       (15, null, null),
       (16, null, 'new'),
@@ -57,17 +57,21 @@ void main() {
       (16, 17, 'existing'),
       (15, 17, null),
     ]) {
-      test('基準 $base、今回 $value → $expected', () {
+      test('reference $base, value $value → $expected', () {
         expect(status(_limit, value, base: base), expected);
       });
     }
 
-    test('基準で無効だった指標は、値があっても基準がないとみなす', () {
-      expect(status(_limit, 17, base: 17, metricInReference: false), 'new');
-    });
+    test(
+      'a metric that was disabled in the reference has no reference, even if '
+      'there is a value',
+      () {
+        expect(status(_limit, 17, base: 17, metricInReference: false), 'new');
+      },
+    );
   });
 
-  group('増加を見る指標', () {
+  group('increase metric', () {
     for (final (value, base, expected) in [
       (0, null, null),
       (1, null, 'new'),
@@ -76,12 +80,12 @@ void main() {
       (2, 2, null),
       (1, 2, null),
     ]) {
-      test('基準 $base、今回 $value → $expected', () {
+      test('reference $base, value $value → $expected', () {
         expect(status(_growth, value, base: base), expected);
       });
     }
 
-    test('基準がなければ判定しない', () {
+    test('is not judged without a reference', () {
       expect(status(_growth, 9, hasReference: false), isNull);
       expect(status(_growth, 9, metricInReference: false), isNull);
     });

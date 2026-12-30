@@ -4,33 +4,36 @@ import 'package:test/test.dart';
 import '../support.dart';
 
 void main() {
-  test('トークンのある行だけを数える', () {
+  test('counts only lines that have a token', () {
     expect(
       measure(const FunctionLines(), """
-/// 説明。
+/// Description.
 @A(
   1,
 )
 void f( // 1
-  @B() // アノテーションだけの行
+  @B() // a line with only an annotation
   int x, // 2
 ) { // 3
 
-  // コメントだけの行
+  // a line with only a comment
   print(x); // 4
   print(''' // 5
 b // 6
 
-'''); // 7 と 8
+'''); // 7 and 8
 } // 9
 """),
       {'f': 9},
     );
   });
 
-  test('変数は宣言の最初から数え、まとめた宣言は名前から数える', () {
-    expect(
-      measure(const FunctionLines(), '''
+  test(
+    'counts variables from the start of the declaration, or from the name if '
+    'it declares several',
+    () {
+      expect(
+        measure(const FunctionLines(), '''
 @A()
 final Provider<int>
     q = Provider((ref) => 1);
@@ -44,11 +47,13 @@ class C {
       };
 }
 '''),
-      {'q': 2, 'C.r': 3, 'C.f': 1, 'C.g': 3},
-    );
-  });
+        {'q': 2, 'C.r': 3, 'C.f': 1, 'C.g': 3},
+      );
+    },
+  );
 
-  test('本体のない宣言は測らず、関数式の行を数える', () {
+  test('skips declarations without a body and counts lines of function '
+      'expressions', () {
     expect(
       measure(const FunctionLines(), '''
 abstract class C {
@@ -65,7 +70,7 @@ class P(
   }
 }
 '''),
-      // P.new: 宣言の3行 + 本体の3行
+      // P.new: 3 lines of declaration + 3 lines of body
       {'C.f': 3, 'P.new': 6},
     );
   });

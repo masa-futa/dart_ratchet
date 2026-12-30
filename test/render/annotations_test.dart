@@ -5,21 +5,24 @@ import 'package:dart_ratchet/src/render/summary.dart';
 import 'package:test/test.dart';
 
 void main() {
-  test('目印は、パッケージごとに違い、コメントを途中で閉じない', () {
-    String marker(String id, String file) =>
-        renderAnnotations(_report(file, 'f'), id: id).single['marker']!
-            as String;
-    expect(
-      marker('packages/x', 'a.dart'),
-      isNot(marker('packages/y', 'a.dart')),
-    );
-    final hostile = marker('', 'lib/-->@x\n--.dart');
-    expect(hostile, endsWith(' -->'));
-    expect('--'.allMatches(hostile), hasLength(2));
-    expect(hostile, isNot(contains('\n')));
-  });
+  test(
+    'the marker differs by package and does not close the comment early',
+    () {
+      String marker(String id, String file) =>
+          renderAnnotations(_report(file, 'f'), id: id).single['marker']!
+              as String;
+      expect(
+        marker('packages/x', 'a.dart'),
+        isNot(marker('packages/y', 'a.dart')),
+      );
+      final hostile = marker('', 'lib/-->@x\n--.dart');
+      expect(hostile, endsWith(' -->'));
+      expect('--'.allMatches(hostile), hasLength(2));
+      expect(hostile, isNot(contains('\n')));
+    },
+  );
 
-  test('ファイル単位の指標では、行を出さない', () {
+  test('gives no line for per-file metrics', () {
     expect(
       renderAnnotations(_report('a.dart', '')).single,
       containsPair('line', null),

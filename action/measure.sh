@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# 分岐元と HEAD を測り、要約を作る。合否は出力の code に書き、このスクリプトは 0 で終わる。
+# Measures the base commit and HEAD, and writes the summary. The result goes to the output "code", and this script exits
+# with 0.
 set -euo pipefail
 # shellcheck source=action/common.sh
 source "$(dirname "$0")/common.sh"
@@ -16,19 +17,19 @@ report=$work/report.json
 } >>"$GITHUB_OUTPUT"
 
 if [[ $GITHUB_EVENT_NAME == pull_request_target ]]; then
-  # チェックアウトが分岐先そのものになり、何を変えても合格になる。
-  echo '::error title=dart_ratchet::pull_request_target では使えません。pull_request を使ってください。'
+  # The checkout would be the target branch itself, so any change would pass.
+  echo '::error title=dart_ratchet::pull_request_target is not supported. Use pull_request instead.'
   exit 0
 fi
 
-# git が作る一時的なチェックアウトの後始末。
+# Clean up the temporary checkout made by git.
 trap 'git worktree remove --force "$work/base" >/dev/null 2>&1 || true' EXIT
 
 root=$(cd "$WORKING_DIRECTORY" && pwd -P)
 cd "$root"
 prefix=$(git rev-parse --show-prefix)
 
-# PR の内容を含む出力から、Actions のコマンドを実行させない。
+# Keeps output that contains text from the PR from running Actions commands.
 quietly() {
   local token code=0
   token=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
@@ -39,10 +40,10 @@ quietly() {
   return "$code"
 }
 
-# 分岐元のコミットを出力する。取得できなければ 1。
+# Prints the base commit. Returns 1 if it cannot be fetched.
 base_commit() {
   local parents=() line
-  # 浅い clone では rev-list に親が出ないので、コミットの中身を読む。
+  # In a shallow clone rev-list does not show the parents, so read the commit object.
   while read -r line; do
     parents+=("$line")
   done < <(git cat-file -p HEAD | sed -n '/^$/q; s/^parent //p')
@@ -53,13 +54,13 @@ base_commit() {
   fi
 }
 
-# 取得できなければ 1、取得した内容を測れなければ 2。
+# Returns 1 if the base commit cannot be fetched, 2 if it was fetched but cannot be measured.
 measure_base() {
   local commit config code=0
   commit=$(base_commit) || return 1
-  # LFS の実体は計測に要らない。
+  # Measuring does not need the LFS files themselves.
   GIT_LFS_SKIP_SMUDGE=1 git worktree add --quiet --detach "$work/base" "$commit" || return 2
-  # この PR で足したパッケージでは、分岐元にディレクトリがない。
+  # If this PR adds the package, the directory does not exist at the base commit.
   mkdir -p "$work/base/$prefix"
   config=$root/quality.yaml
   if [[ ! -f $config ]]; then
@@ -79,16 +80,16 @@ if [[ -n $PR_BASE_SHA ]]; then
   if [[ $base -eq 0 ]]; then
     check+=(--base-report "$work/base.json")
   elif [[ -f $root/quality_baseline.json ]]; then
-    echo '::warning title=dart_ratchet::分岐元を測れなかったため、「変更前」の値を出しません。'
+    echo '::warning title=dart_ratchet::Could not measure the base commit, so the "Before" values are left out.'
   else
-    # 基準がないまま判定すると、悪化が合格に、既存の違反が不合格になる。
+    # Without a reference, regressions would pass and existing violations would fail.
     can_judge=false
     if [[ $base -eq 1 ]]; then
-      hint='actions/checkout に fetch-depth: 2 を、PR の先頭をチェックアウトするときは fetch-depth: 0 を指定してください。'
+      hint='Set fetch-depth: 2 on actions/checkout, or fetch-depth: 0 if you check out the PR head.'
     else
-      hint='分岐元の構文エラーなどが原因です。ログを確認し、dart_ratchet baseline で基準を作ってください。'
+      hint='The base commit may have a syntax error, for example. Check the log, and create a baseline with dart_ratchet baseline.'
     fi
-    echo "::error title=dart_ratchet::分岐元を測れず、ベースラインもないため判定できません。$hint"
+    echo "::error title=dart_ratchet::Could not measure the base commit and there is no baseline, so there is nothing to compare with. $hint"
   fi
 fi
 
@@ -109,8 +110,8 @@ quietly "$CLI" "${render[@]}" || code=$?
 {
   cat "$summary"
   if [[ -f $report ]]; then
-    printf '\n<details><summary>全件の詳細</summary>\n\n``````text\n'
-    # 1ステップの上限は 1MiB。文字の途中で切れた分は捨てる。
+    printf '\n<details><summary>Full details</summary>\n\n``````text\n'
+    # A step summary is limited to 1 MiB. Drop a character that is cut in half.
     "$CLI" "${check[@]}" 2>&1 | head -c 900000 | iconv -c -f UTF-8 -t UTF-8 || true
     printf '\n``````\n\n</details>\n'
   fi

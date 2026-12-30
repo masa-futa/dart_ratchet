@@ -16,14 +16,39 @@ import 'runner.dart';
 final class ReportCommand extends Command<int> {
   ReportCommand({required this.out, required this.cwd}) {
     argParser
-      ..addOption('input', help: 'check --format json の結果。必須。')
-      ..addOption('analyze', help: 'dart analyze --format=json の結果。')
-      ..addOption('tests', help: 'dart test --file-reporter json:<file> の結果。')
-      ..addOption('arch-tests', help: '依存ルールのテストの結果。形式は --tests と同じ。')
-      ..addOption('root', help: '相対パスの起点。省くと設定ファイルのある祖先を使う。')
-      ..addOption('id', help: '同じ PR に要約を複数出すときの区別(パッケージの場所など)。')
-      ..addOption('output', abbr: 'o', help: '要約を書くファイル。省くと標準出力。')
-      ..addOption('annotations', help: '差分の行へのコメントを JSON で書くファイル。');
+      ..addOption('input', help: 'Output of check --format json. Required.')
+      ..addOption('analyze', help: 'Output of dart analyze --format=json.')
+      ..addOption(
+        'tests',
+        help: 'Output of dart test --file-reporter json:<file>.',
+      )
+      ..addOption(
+        'arch-tests',
+        help:
+            'Output of the tests for the dependency rules, in the same format '
+            'as --tests.',
+      )
+      ..addOption(
+        'root',
+        help:
+            'Directory that paths are relative to. Defaults to the nearest '
+            'ancestor with a config or baseline file.',
+      )
+      ..addOption(
+        'id',
+        help:
+            'Tells apart several summaries on the same PR, for example by '
+            'package path.',
+      )
+      ..addOption(
+        'output',
+        abbr: 'o',
+        help: 'File to write the summary to. Defaults to stdout.',
+      )
+      ..addOption(
+        'annotations',
+        help: 'File to write the comments for lines in the diff to, as JSON.',
+      );
   }
 
   final StringSink out;
@@ -33,11 +58,13 @@ final class ReportCommand extends Command<int> {
   String get name => 'report';
 
   @override
-  String get description => '各チェックの結果を1つの Markdown にまとめ、失敗があれば終了コード 1 を返します。';
+  String get description =>
+      'Combine the results of all checks into one Markdown summary. '
+      'Exits with code 1 if any check failed.';
 
   @override
   String get invocation =>
-      'dart_ratchet report --input <check の JSON> [arguments]';
+      'dart_ratchet report --input <JSON from check> [arguments]';
 
   @override
   void printUsage() => out.writeln(usage);
@@ -45,8 +72,10 @@ final class ReportCommand extends Command<int> {
   @override
   int run() {
     final args = argResults!;
-    if (args.option('input') == null) usageException('--input を指定してください');
-    if (args.rest.isNotEmpty) usageException('余分な引数です: ${args.rest.join(' ')}');
+    if (args.option('input') == null) usageException('--input is required.');
+    if (args.rest.isNotEmpty) {
+      usageException('Unexpected arguments: ${args.rest.join(' ')}');
+    }
 
     final paths = RootPaths(
       resolveRoot(cwd: cwd, explicit: args.option('root')),
@@ -54,7 +83,8 @@ final class ReportCommand extends Command<int> {
     final failures = <String>[];
     final checks = _checks(paths, failures);
     _write(checks);
-    // 読めない入力があっても、PR に古い要約を残さないよう、書いてから終わる。
+    // Even if some input is unreadable, write the summary before exiting so
+    // that the PR does not keep an outdated one.
     if (failures.isNotEmpty) throw RatchetException(failures.join(' / '));
     return checks.every((c) => c.passed)
         ? ExitCodes.passed
@@ -83,12 +113,13 @@ final class ReportCommand extends Command<int> {
     ?_read(
       'input',
       MetricsCheck.checkName,
-      (source) => MetricsCheck(Report.parse(source, name: 'check の結果')),
+      (source) => MetricsCheck(Report.parse(source, name: 'check result')),
       failures,
     ),
   ];
 
-  /// 渡されなければ `null`。読めなければ、理由を [failures] に足す。
+  /// Null if the option was not given. If the file cannot be read, adds the
+  /// reason to [failures].
   SummaryCheck? _read(
     String option,
     String name,

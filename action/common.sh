@@ -1,8 +1,8 @@
 # shellcheck shell=bash
 
-# 要約の目印に使う、パッケージの場所。リポジトリの直下なら空。
+# The package directory, used in the summary marker. Empty for the top of the repository.
 #
-# PR でディレクトリが消えても同じ値になるよう、入力の文字列だけから決める。
+# Derived from the input string alone, so that it stays the same even if the PR deletes the directory.
 summary_id() {
   local part id=''
   local path=${1#"${GITHUB_WORKSPACE:-}"}
@@ -12,11 +12,11 @@ summary_id() {
   echo "$id"
 }
 
-# コミットが手元になければ取得する。
+# Fetches the commit unless we already have it.
 fetch_commit() {
   git cat-file -e "$1^{commit}" 2>/dev/null && return
   local depth=()
-  # 完全な clone に --depth を付けると、履歴が切れてしまう。
+  # In a full clone, --depth would cut off the history.
   if [[ $(git rev-parse --is-shallow-repository) == true ]]; then
     depth=(--depth=1)
   fi

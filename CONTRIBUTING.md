@@ -13,7 +13,7 @@ Each issue goes through these steps, in order.
 
 ## What reviewers check
 
-- **Requirements**: does it meet the [specification](docs/specification.md) and the issue's completion criteria? Does it add behavior that is not in the specification?
+- **Requirements**: does it meet the [specification](doc/specification.md) and the issue's completion criteria? Does it add behavior that is not in the specification?
 - **Quality**: are there wrong verdicts, inputs that crash it, or missing tests? Were expected values worked out by hand rather than copied from the implementation's output?
 - **Constraints**: does it respect the "Constraints" section of the specification? Is the output deterministic? Are permissions minimal?
 - **Official documentation**: does it follow the official documents below?

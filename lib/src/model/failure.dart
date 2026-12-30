@@ -1,4 +1,4 @@
-/// 設定や実行の誤り。終了コード 2 で終わる。
+/// A mistake in the config or in how the tool was run. Ends with exit code 2.
 final class RatchetException implements Exception {
   const RatchetException(this.message);
 

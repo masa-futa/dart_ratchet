@@ -1,17 +1,18 @@
 import '../model/metric_descriptor.dart';
 import '../model/report.dart';
+import 'plural.dart';
 import 'printable.dart';
 
-/// 人が読むテキスト。
+/// Text for people to read.
 String renderText(Report report) {
   final labels = {for (final m in report.metrics) m.id: m.label};
   final buffer = StringBuffer();
   for (final finding in report.findings.where((f) => !f.isExisting)) {
-    final m = finding.measurement;
-    final mark = finding.severity == Severity.error ? 'エラー' : '警告';
+    final Finding(measurement: m, :threshold, :baseline) = finding;
+    final mark = finding.severity == Severity.error ? 'error' : 'warning';
     final symbol = m.symbol.isEmpty ? '' : ' ${m.symbol}';
-    final base = finding.baseline == null ? '' : '、基準 ${finding.baseline}';
-    final limit = finding.threshold == null ? '' : '、上限 ${finding.threshold}';
+    final limit = threshold == null ? '' : ', limit $threshold';
+    final base = baseline == null ? '' : ', reference $baseline';
     buffer.writeln(
       printable(
         '$mark ${m.file}:${m.line}$symbol: '
@@ -30,19 +31,23 @@ String renderText(Report report) {
   ];
   buffer
     ..writeln(
-      '${report.passed ? '合格' : '不合格'}: '
-      'エラー ${report.errors}件、警告 ${report.warnings}件、'
-      '既存の違反 ${report.existing}件',
+      '${report.passed ? 'Passed' : 'Failed'}: '
+      '${counted(report.errors, 'error')}, '
+      '${counted(report.warnings, 'warning')}, '
+      '${counted(report.existing, 'existing violation')}',
     )
     ..writeln(
-      '計測 ${report.files}ファイル(対象外 ${report.excludedFiles}ファイル)/ '
-      '無効な指標: ${disabled.isEmpty ? 'なし' : disabled.join(', ')} / '
-      '除外コメント: ${report.suppressions.length}件'
-      '(外した計測 ${report.suppressed}件)',
+      'Measured ${counted(report.files, 'file')} '
+      '(${report.excludedFiles} excluded) / '
+      'Disabled metrics: ${disabled.isEmpty ? 'none' : disabled.join(', ')} / '
+      'Suppression comments: ${report.suppressions.length} '
+      '(${counted(report.suppressed, 'measurement')} suppressed)',
     );
   if (report.improved > 0) {
     buffer.writeln(
-      '基準より良くなった項目が ${report.improved}件あります。`dart_ratchet baseline` で基準を更新できます',
+      'Improved since the baseline: '
+      '${counted(report.improved, 'entry', plural: 'entries')}. '
+      'Run `dart_ratchet baseline` to update it.',
     );
   }
   return buffer.toString();

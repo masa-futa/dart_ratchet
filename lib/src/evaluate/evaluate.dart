@@ -4,7 +4,8 @@ import '../model/measurement.dart';
 import '../model/metric_descriptor.dart';
 import '../model/report.dart';
 
-/// 計測値を設定と基準に照らして違反を返す。並びは [measurements] のまま。
+/// Returns the violations found by checking the measurements against the config
+/// and the reference. Keeps the order of [measurements].
 List<Finding> evaluate({
   required Config config,
   required Iterable<Measurement> measurements,

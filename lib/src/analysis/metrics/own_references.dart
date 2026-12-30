@@ -2,22 +2,26 @@ import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/token.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
 
-/// [method] の中で、自分のメンバーを指しうる名前。
+/// Names in [method] that may refer to members of its own class.
 ///
-/// `x` と `this.x` の形だけを集める。引数やローカル変数に隠れた `x` は含めない。
-/// クラスにない名前(トップレベル関数や型)も混ざるので、呼び出し側で絞る。
+/// Collects only the forms `x` and `this.x`, and leaves out an `x` that is
+/// hidden by a parameter or a local variable. The result can include names that
+/// are not in the class, such as top-level functions and types. The caller
+/// filters them.
 Set<String> ownReferences(MethodDeclaration method) {
   final collector = _Collector();
   collector.visitFunction(method.parameters, method.body);
   return collector.names;
 }
 
-/// 宣言より前での使用はコンパイルエラーなので、名前は出てきた順に隠せばよい。
+/// Using a name before its declaration is a compile error, so names can be
+/// hidden in the order they appear.
 final class _Collector extends RecursiveAstVisitor<void> {
   final names = <String>{};
   final _scopes = <Set<String>>[];
 
-  /// 既定値は定数で、インスタンスのメンバーを使えない。引数は名前だけを見る。
+  /// Default values are constants and cannot use instance members, so only the
+  /// names of parameters matter.
   void visitFunction(FormalParameterList? parameters, FunctionBody body) =>
       _inScope(() {
         parameters?.parameters.map((p) => p.name).nonNulls.forEach(_hide);
@@ -36,7 +40,7 @@ final class _Collector extends RecursiveAstVisitor<void> {
     if (!_scopes.any((scope) => scope.contains(name))) names.add(name);
   }
 
-  // 使用
+  // Uses
 
   @override
   void visitSimpleIdentifier(SimpleIdentifier node) => _use(node.name);
@@ -65,7 +69,7 @@ final class _Collector extends RecursiveAstVisitor<void> {
     node.argumentList.accept(this);
   }
 
-  // 自分のメンバーを指さない名前
+  // Names that do not refer to the class's own members
 
   @override
   void visitDotShorthandInvocation(DotShorthandInvocation node) =>
@@ -88,7 +92,7 @@ final class _Collector extends RecursiveAstVisitor<void> {
   @override
   void visitComment(Comment node) {}
 
-  // 名前を隠す宣言
+  // Declarations that hide names
 
   @override
   void visitVariableDeclaration(VariableDeclaration node) {
@@ -112,7 +116,7 @@ final class _Collector extends RecursiveAstVisitor<void> {
   @override
   void visitCatchClauseParameter(CatchClauseParameter node) => _hide(node.name);
 
-  // 名前の範囲
+  // Scopes
 
   @override
   void visitFunctionExpression(FunctionExpression node) =>
@@ -133,7 +137,7 @@ final class _Collector extends RecursiveAstVisitor<void> {
   void visitForElement(ForElement node) =>
       _inScope(() => super.visitForElement(node));
 
-  /// `for (final x in x)` の右の `x` は、まだ隠れていない。
+  /// In `for (final x in x)`, the `x` on the right is not hidden yet.
   @override
   void visitForEachPartsWithDeclaration(ForEachPartsWithDeclaration node) {
     node.iterable.accept(this);
@@ -162,7 +166,7 @@ final class _Collector extends RecursiveAstVisitor<void> {
     node.elseElement,
   );
 
-  /// パターン変数が見えるのは、`when` と真の側だけ。
+  /// Pattern variables are visible only in `when` and in the true branch.
   void _visitIf(
     Expression expression,
     CaseClause? caseClause,

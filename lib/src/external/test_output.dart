@@ -4,7 +4,7 @@ import '../model/failure.dart';
 import 'problem.dart';
 import 'root_paths.dart';
 
-/// `dart test --file-reporter json:<file>` の結果。
+/// The result of `dart test --file-reporter json:<file>`.
 final class TestResult {
   const TestResult({
     required this.succeeded,
@@ -17,18 +17,19 @@ final class TestResult {
   final int skipped;
   final List<Problem> failures;
 
-  /// ツール自身の判定(`done.success`)。
+  /// The verdict of the tool itself (`done.success`).
   final bool success;
 
   bool get isEmpty => succeeded + skipped + failures.length == 0;
 
-  /// 1件も動かなかったときは、ツールが成功としても合格にしない。
+  /// If nothing ran, this is not a pass, even if the tool reports success.
   bool get passed => success && failures.isEmpty && !isEmpty;
 }
 
-/// 形式は https://github.com/dart-lang/test/blob/master/pkgs/test/doc/json_reporter.md 。
+/// For the format, see
+/// https://github.com/dart-lang/test/blob/master/pkgs/test/doc/json_reporter.md.
 ///
-/// 途中で終わった出力は [RatchetException] にする。
+/// Throws a [RatchetException] if the output ends midway.
 TestResult parseTestOutput(String source, RootPaths paths) =>
     readFormat(() => _parse(source, paths));
 
@@ -52,8 +53,8 @@ final class _Run {
   bool? _success;
 
   void add(Map<String, Object?> event) {
-    if (_isDone) throw const RatchetException('done の後に続きがあります');
-    // 知らない type は、互換性の約束の範囲で増えるので読み飛ばす。
+    if (_isDone) throw const RatchetException('there are events after done');
+    // Skip unknown types. The format's compatibility promise allows new ones.
     switch (event['type']) {
       case 'suite':
         final suite = event['suite']! as Map<String, Object?>;
@@ -62,7 +63,7 @@ final class _Run {
         final test = event['test']! as Map<String, Object?>;
         final id = test['id']! as int;
         if (_tests.containsKey(id)) {
-          throw RatchetException('テスト $id が2回始まっています');
+          throw RatchetException('test $id started twice');
         }
         _tests[id] = _Test(test);
       case 'error':
@@ -77,17 +78,22 @@ final class _Run {
 
   _Test _test(Map<String, Object?> event) =>
       _tests[event['testID']! as int] ??
-      (throw const RatchetException('始まっていないテストの結果があります'));
+      (throw const RatchetException(
+        'there is a result for a test that never started',
+      ));
 
   TestResult finish() {
     final success = _success;
     if (success == null) {
-      throw const RatchetException('テストが途中で終わっています');
+      throw const RatchetException('the test run ended midway');
     }
     final tests = _tests.values;
-    // `--fail-fast` で打ち切ると、終わらないテストが残ったまま失敗になる。
+    // Stopping early with `--fail-fast` leaves tests unfinished, but then the
+    // run has failed.
     if (success && tests.any((t) => t.done == null)) {
-      throw const RatchetException('成功なのに、終わっていないテストがあります');
+      throw const RatchetException(
+        'the run succeeded, but some tests never finished',
+      );
     }
     return TestResult(
       succeeded: tests.where((t) => t.isCounted && !t.isSkipped).length,
@@ -110,7 +116,8 @@ final class _Run {
     );
   }
 
-  /// `test()` を補助関数の中で呼んだときは、呼び出し元のテストファイルを指す。
+  /// If a helper function called `test()`, points to the test file that called
+  /// the helper.
   (String, int?) _location(Map<String, Object?> test) {
     for (final prefix in ['root_', '']) {
       final url = Uri.parse(test['${prefix}url'] as String? ?? '');
@@ -134,7 +141,8 @@ final class _Test {
   String? _lateError;
   Map<String, Object?>? done;
 
-  /// 終わった後のエラーは失敗。終わる前のものは、retry で成功することがある。
+  /// An error after the test is done is a failure. One before that may still be
+  /// followed by a successful retry.
   void addError(String error) {
     if (done == null) {
       _errors.add(error);
@@ -143,10 +151,10 @@ final class _Test {
     }
   }
 
-  /// retry しても、`testDone` は最後の1回だけ。
+  /// `testDone` comes only once, after the last retry.
   void finish(Map<String, Object?> event) {
     if (done != null) {
-      throw RatchetException('テスト ${json['id']} が2回終わっています');
+      throw RatchetException('test ${json['id']} finished twice');
     }
     done = event;
   }
@@ -159,7 +167,7 @@ final class _Test {
 
   bool get isSkipped => done!['skipped'] == true;
 
-  /// retry したときは、最後の回のエラー。
+  /// With retries, the error from the last attempt.
   String get message {
     if (_succeeded || _errors.isEmpty) return _lateError ?? '';
     return done!['retried'] == true ? _errors.last : _errors.first;

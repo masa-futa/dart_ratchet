@@ -1,9 +1,11 @@
 import 'dart:convert';
 
-/// 先頭のコメントで、生成したと名乗り、編集を禁じているか。
+/// Whether the leading comments say that the file is generated and must not be
+/// edited.
 ///
-/// 2つの言葉は、同じ行か次の行にあるものだけを組とみなす。手で書いた説明にも出る
-/// 言葉なので、離れた行や、`///` の説明の2行にまたがるものは当てはめない。
+/// The two phrases count as a pair only on the same line or on adjacent lines.
+/// Hand-written descriptions use these words too, so phrases further apart do
+/// not count, nor do phrases on two different lines of a `///` description.
 bool isGenerated(String content) {
   var previous = '';
   for (final line in _leadingComments(content)) {
@@ -19,7 +21,7 @@ bool _isHeader(String text) =>
     !text.contains('NOT GENERATED') &&
     (text.contains('DO NOT MODIFY') || text.contains('DO NOT EDIT'));
 
-/// 最初のコードより前の、コメントの行。
+/// The comment lines before the first code.
 Iterable<String> _leadingComments(String content) sync* {
   var isInBlock = false;
   for (final line in LineSplitter.split(content)) {

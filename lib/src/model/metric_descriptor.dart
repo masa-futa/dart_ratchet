@@ -1,15 +1,15 @@
-/// 違反の決め方。
+/// What counts as a violation.
 enum MetricKind {
-  /// しきい値を超えたら違反。
+  /// Exceeding the threshold.
   threshold,
 
-  /// 基準より増えたら違反。
+  /// Exceeding the reference.
   increase,
 }
 
 enum Severity { error, warning }
 
-/// 指標の名前と既定値。設定の検証と出力に使う。
+/// Name and defaults of a metric. Used to validate the config and in output.
 final class MetricDescriptor {
   const MetricDescriptor({
     required this.id,
@@ -26,12 +26,13 @@ final class MetricDescriptor {
   final MetricKind kind;
   final Severity severity;
 
-  /// [MetricKind.threshold] の指標だけが持つ。
+  /// Only [MetricKind.threshold] metrics have one.
   final int? threshold;
 
-  /// false なら、設定に書くか `--only` で選んだときだけ測る。
+  /// If false, measured only when the config sets it or `--only` selects it.
   final bool enabledByDefault;
 
-  /// 指標に固有の設定の名前と既定値。値はすべて文字列のリスト。
+  /// Names and defaults of settings specific to this metric. Every value is a
+  /// list of strings.
   final Map<String, List<String>> options;
 }
