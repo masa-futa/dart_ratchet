@@ -86,7 +86,48 @@ void main() {
       expect(result.outputs, containsPair('code', '2'));
       expect(result.outputs, containsPair('passed', 'false'));
       expect(result.out, contains('::error title=dart_ratchet::分岐元を測れず'));
+      expect(result.out, contains('分岐元の構文エラーなどが原因です'));
       expect(result.summary, contains('結果を読めませんでした'));
+    });
+
+    test('分岐点を取得できなければ、fetch-depth を案内する', () {
+      final repo = _Repository({'lib/a.dart': _source(1)});
+      final pull = repo.pullRequest({'lib/b.dart': _source(1)});
+      final result = pull.measure(checkout: 'topic', depth: 1);
+      expect(result.outputs, containsPair('code', '2'));
+      expect(result.out, contains('fetch-depth: 0'));
+    });
+
+    test('分岐元の checkout で、LFS の実体を取りに行かない', () {
+      final repo = _Repository({
+        'lib/a.dart': _source(1),
+        '.gitattributes': '*.bin filter=fake',
+        'x.bin': 'x',
+      });
+      final result = repo
+          .pullRequest({'lib/b.dart': _source(1)})
+          .measure(
+            environment: {
+              'GIT_CONFIG_COUNT': '2',
+              'GIT_CONFIG_KEY_0': 'filter.fake.smudge',
+              'GIT_CONFIG_VALUE_0': r'test "$GIT_LFS_SKIP_SMUDGE" = 1 && cat',
+              'GIT_CONFIG_KEY_1': 'filter.fake.required',
+              'GIT_CONFIG_VALUE_1': 'true',
+            },
+          );
+      expect(result.outputs, containsPair('code', '0'));
+    });
+
+    test('pull_request_target では測らずに失敗にする', () {
+      final repo = _Repository({'lib/a.dart': _source(1)});
+      final result = repo
+          .pullRequest({'lib/a.dart': _source(20)})
+          .measure(
+            checkout: 'main',
+            environment: {'GITHUB_EVENT_NAME': 'pull_request_target'},
+          );
+      expect(result.outputs, containsPair('code', '2'));
+      expect(result.outputs, containsPair('passed', 'false'));
     });
 
     test('分岐元を測れなくても、ベースラインがあれば判定する', () {
@@ -119,11 +160,11 @@ void main() {
       final repo = _Repository({'README.md': ''});
       final result = repo
           .pullRequest({'packages/x/lib/a.dart': _source(20)})
-          .measure(directory: 'packages/x');
+          .measure(directory: './packages/x/');
       expect(result.outputs, containsPair('code', '1'));
       expect(
         result.summary,
-        startsWith('<!-- dart_ratchet:summary packages/x/ -->\n'),
+        startsWith('<!-- dart_ratchet:summary packages/x -->\n'),
       );
     });
 
@@ -154,7 +195,7 @@ void main() {
           {
             'id': 3,
             'login': 'github-actions[bot]',
-            'body': '<!-- dart_ratchet:summary packages/x/ -->\n別のパッケージ',
+            'body': '<!-- dart_ratchet:summary packages/x -->\n別のパッケージ',
           },
           {'id': 4, 'login': 'github-actions[bot]', 'body': '$_marker\n前回'},
         ],
@@ -179,6 +220,21 @@ void main() {
       final [(target, body)] = calls;
       expect(target, 'PATCH repos/o/r/issues/comments/4');
       expect(body, startsWith('$_marker\n## ❌'));
+    });
+
+    test('PR でなくなったパッケージでは、そのパッケージのコメントを更新する', () {
+      final calls = _comment(
+        directory: 'packages/gone',
+        comments: [
+          {'id': 1, 'login': 'github-actions[bot]', 'body': '$_marker\n✅'},
+          {
+            'id': 2,
+            'login': 'github-actions[bot]',
+            'body': '<!-- dart_ratchet:summary packages/gone -->\n✅',
+          },
+        ],
+      ).calls;
+      expect(calls.single.$1, 'PATCH repos/o/r/issues/comments/2');
     });
 
     test('権限がなくても 0 で終わり、注意を出す', () {
@@ -347,6 +403,7 @@ final class _PullRequest {
       environment: {
         'CLI': _cli,
         'WORKING_DIRECTORY': directory,
+        'GITHUB_EVENT_NAME': 'pull_request',
         'ANALYZE': '',
         'TESTS': '',
         'ARCH_TESTS': '',
@@ -368,7 +425,10 @@ final class _PullRequest {
       clone: clone,
       out: out,
       outputs: outputs,
-      summary: File(outputs['summary']!).readAsStringSync(),
+      summary: switch (File(outputs['summary']!)) {
+        final file when file.existsSync() => file.readAsStringSync(),
+        _ => '',
+      },
       stepSummary: step.readAsStringSync(),
     );
   }
@@ -386,18 +446,19 @@ typedef _Measured = ({
 ({String out, List<(String, String)> calls}) _comment({
   required List<Map<String, Object>>? comments,
   String? summary,
+  String directory = '.',
 }) {
-  final directory = _fakeGh(comments: comments);
-  final file = File(p.join(directory, 'summary.md'));
+  final work = _fakeGh(comments: comments);
+  final file = File(p.join(work, 'summary.md'));
   if (summary != null) file.writeAsStringSync(summary);
   final out = _run(
     'bash',
     [p.absolute('action/comment.sh')],
-    directory: directory,
+    directory: work,
     environment: {
-      'PATH': '$directory:${Platform.environment['PATH']}',
+      'PATH': '$work:${Platform.environment['PATH']}',
       'SUMMARY': summary == null ? '' : file.path,
-      'WORKING_DIRECTORY': '.',
+      'WORKING_DIRECTORY': directory,
       'PR_NUMBER': '7',
       'GITHUB_REPOSITORY': 'o/r',
     },
@@ -405,7 +466,7 @@ typedef _Measured = ({
   return (
     out: out,
     calls: [
-      for (final (target, sent) in _calls(directory))
+      for (final (target, sent) in _calls(work))
         (target, sent['body']! as String),
     ],
   );
