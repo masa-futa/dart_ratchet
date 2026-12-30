@@ -12,6 +12,7 @@ report=$work/report.json
   echo 'code=2'
   echo "summary=$summary"
   echo "report=$report"
+  echo "annotations=$work/annotations.json"
 } >>"$GITHUB_OUTPUT"
 
 if [[ $GITHUB_EVENT_NAME == pull_request_target ]]; then
@@ -36,16 +37,6 @@ quietly() {
   echo
   echo "::$token::"
   return "$code"
-}
-
-fetch_commit() {
-  git cat-file -e "$1^{commit}" 2>/dev/null && return
-  local depth=()
-  # 完全な clone に --depth を付けると、履歴が切れてしまう。
-  if [[ $(git rev-parse --is-shallow-repository) == true ]]; then
-    depth=(--depth=1)
-  fi
-  git fetch --quiet --no-tags ${depth[@]+"${depth[@]}"} origin "$1"
 }
 
 # 分岐元のコミットを出力する。取得できなければ 1。

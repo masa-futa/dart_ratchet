@@ -118,7 +118,7 @@ final class ReportCommand extends Command<int> {
     if (args.option('annotations') case final annotations?) {
       final items = [
         for (final c in checks.whereType<MetricsCheck>())
-          ...renderAnnotations(c.report),
+          ...renderAnnotations(c.report, id: args.option('id') ?? ''),
       ];
       File(p.join(cwd, annotations)).writeAsStringSync(
         '${const JsonEncoder.withIndent('  ').convert(items)}\n',

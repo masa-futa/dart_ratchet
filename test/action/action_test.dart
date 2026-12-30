@@ -243,6 +243,127 @@ void main() {
       expect(result.out, contains('::warning title=dart_ratchet::'));
     });
   });
+
+  group('行に投稿する', () {
+    const body = '`f`: 21です';
+    final item = {
+      'path': 'lib/a.dart',
+      'line': 1,
+      'marker': '<!-- m -->',
+      'body': body,
+    };
+
+    test('原因の行に、PR の先頭のコミットで投稿する', () {
+      final result = _lineComments([item]);
+      final (target, sent) = result.calls.single;
+      expect(target, 'POST repos/o/r/pulls/7/comments');
+      expect(sent, {
+        'body': '<!-- m -->\n$body',
+        'path': 'packages/x/lib/a.dart',
+        'line': 1,
+        'side': 'RIGHT',
+        'commit_id': result.head,
+      });
+    });
+
+    test('行を断られたら、ファイルに投稿する', () {
+      final calls = _lineComments([item], rejectsLines: '422').calls;
+      expect(calls.map((c) => c.$2['subject_type']), [null, 'file']);
+      expect(calls.last.$2, isNot(contains('line')));
+    });
+
+    test('権限や回数の制限なら、続けずにやめる', () {
+      final other = {...item, 'marker': '<!-- n -->'};
+      final result = _lineComments([item, other], rejectsLines: '403');
+      expect(result.calls, hasLength(1));
+      expect(result.out, contains('HTTP 403'));
+    });
+
+    test('PR で変わっていないファイルは、件数に入れない', () {
+      final calls = _lineComments([
+        for (var i = 0; i < 10; i++) {...item, 'path': 'lib/$i.dart'},
+        item,
+      ]).calls;
+      expect(calls.single.$2, containsPair('path', 'packages/x/lib/a.dart'));
+    });
+
+    test('HEAD だけの clone でも、行に投稿する', () {
+      final calls = _lineComments([item], depth: 1).calls;
+      expect(calls.single.$2, containsPair('line', 1));
+    });
+
+    test('行のない指標と、マージ結果で行がずれるファイルは、ファイルに投稿する', () {
+      final wholeFile = _lineComments([
+        {...item, 'line': null},
+      ]).calls.single;
+      final moved = _lineComments([item], isMoved: true).calls.single;
+      for (final (_, sent) in [wholeFile, moved]) {
+        expect(sent, containsPair('subject_type', 'file'));
+      }
+    });
+
+    test('前回のコメントは、内容が違うときだけ更新する', () {
+      List<(String, Map<String, Object?>)> calls(String login, String body) =>
+          _lineComments(
+            [item],
+            comments: [
+              {'id': 5, 'login': login, 'body': body},
+            ],
+          ).calls;
+      const bot = 'github-actions[bot]';
+      expect(calls(bot, '<!-- m -->\n$body'), isEmpty);
+      final (target, sent) = calls(bot, '<!-- m -->\n古い').single;
+      expect(target, 'PATCH repos/o/r/pulls/comments/5');
+      expect(sent, {'body': '<!-- m -->\n$body'});
+      expect(calls('someone', '<!-- m -->\n古い').single.$1, startsWith('POST'));
+    });
+
+    test('10件までで、権限がなくても 0 で終わる', () {
+      final items = [
+        for (var i = 0; i < 12; i++) {...item, 'marker': '<!-- $i -->'},
+      ];
+      expect(_lineComments(items).calls, hasLength(10));
+      final denied = _lineComments(items, comments: null);
+      expect(denied.calls, isEmpty);
+      expect(denied.out, contains('::warning title=dart_ratchet::'));
+    });
+  });
+}
+
+/// 偽の `gh` で line_comments.sh を、パッケージ `packages/x` に対して動かす。
+({String out, String head, List<(String, Map<String, Object?>)> calls})
+_lineComments(
+  List<Map<String, Object?>> items, {
+  List<Map<String, Object>>? comments = const [],
+  String rejectsLines = '',
+  bool isMoved = false,
+  int? depth,
+}) {
+  final repo = _Repository({'packages/x/lib/a.dart': 'var a;'});
+  if (isMoved) repo.commitToMain({'packages/x/lib/a.dart': '\nvar a;'});
+  repo.pullRequest({'b': ''}, from: isMoved ? 'main~1' : 'main');
+  final directory = _fakeGh(comments: comments, rejectsLines: rejectsLines);
+  final annotations = File(p.join(directory, 'annotations.json'))
+    ..writeAsStringSync(jsonEncode(items));
+  final head = _git(repo.path, ['rev-parse', 'topic']);
+  final checkout = depth == null
+      ? repo.path
+      : _clone(repo.path, 'merged', depth);
+  final out = _run(
+    'bash',
+    [p.absolute('action/line_comments.sh')],
+    directory: checkout,
+    environment: {
+      'WRITE_INTERVAL': '0',
+      'PATH': '$directory:${Platform.environment['PATH']}',
+      'ANNOTATIONS': annotations.path,
+      'WORKING_DIRECTORY': 'packages/x',
+      'PR_NUMBER': '7',
+      'PR_HEAD_SHA': head,
+      'GITHUB_REPOSITORY': 'o/r',
+    },
+  );
+  return (out: out, head: head, calls: _calls(directory));
 }
 
 final class _Repository {
@@ -288,15 +409,7 @@ final class _PullRequest {
     String directory = '.',
     Map<String, String> environment = const {},
   }) {
-    final clone = p.join(_temporary(), 'clone');
-    _git(origin, [
-      'clone',
-      '-q',
-      if (depth != null) '--depth=$depth',
-      '--branch=$checkout',
-      'file://$origin',
-      clone,
-    ]);
+    final clone = _clone(origin, checkout, depth);
     final runner = _temporary();
     final output = File(p.join(runner, 'output'))..createSync();
     final step = File(p.join(runner, 'step'))..createSync();
@@ -352,33 +465,7 @@ typedef _Measured = ({
   String? summary,
   String directory = '.',
 }) {
-  final work = _temporary();
-  final log = File(p.join(work, 'log'))..createSync();
-  if (comments != null) {
-    // `--paginate` は、ページごとの配列をそのまま並べて出す。
-    File(p.join(work, 'pages')).writeAsStringSync(
-      [
-        for (final c in comments)
-          jsonEncode([
-            {
-              'id': c['id'],
-              'body': c['body'],
-              'user': {'login': c['login']},
-            },
-          ]),
-        '[]',
-      ].join(),
-    );
-  }
-  final gh = File(p.join(work, 'gh'))
-    ..writeAsStringSync(r'''
-#!/usr/bin/env bash
-here=$(dirname "$0")
-[[ -f $here/pages ]] || exit 1
-if [[ $2 == --paginate ]]; then cat "$here/pages"; exit; fi
-jq -c --arg target "$3 $4" '{target: $target, body}' >>"$here/log"
-''');
-  _run('chmod', ['+x', gh.path]);
+  final work = _fakeGh(comments: comments);
   final file = File(p.join(work, 'summary.md'));
   if (summary != null) file.writeAsStringSync(summary);
   final out = _run(
@@ -396,14 +483,77 @@ jq -c --arg target "$3 $4" '{target: $target, body}' >>"$here/log"
   return (
     out: out,
     calls: [
-      for (final line in log.readAsLinesSync())
-        if (jsonDecode(line) case {
-          'target': final String target,
-          'body': final String body,
-        })
-          (target, body),
+      for (final (target, sent) in _calls(work))
+        (target, sent['body']! as String),
     ],
   );
+}
+
+/// 偽の `gh` を置いたディレクトリ。[comments] が null なら、API がすべて失敗する。
+String _fakeGh({
+  required List<Map<String, Object>>? comments,
+  String rejectsLines = '',
+}) {
+  final directory = _temporary();
+  if (comments != null) {
+    // `--paginate` は、ページごとの配列をそのまま並べて出す。
+    File(p.join(directory, 'pages')).writeAsStringSync(
+      [
+        for (final c in comments)
+          jsonEncode([
+            {
+              'id': c['id'],
+              'body': c['body'],
+              'user': {'login': c['login']},
+            },
+          ]),
+        '[]',
+      ].join(),
+    );
+  }
+  final gh = File(p.join(directory, 'gh'))
+    ..writeAsStringSync('''
+#!/usr/bin/env bash
+here=\$(dirname "\$0")
+[[ -f \$here/pages ]] || exit 1
+if [[ \$3 == */files* ]]; then echo '[{"filename": "packages/x/lib/a.dart"}]'; exit; fi
+if [[ \$2 == --paginate ]]; then cat "\$here/pages"; exit; fi
+sent=\$(jq -c --arg target "\$3 \$4" '{target: \$target, sent: .}')
+echo "\$sent" >>"\$here/log"
+if [[ -n '$rejectsLines' && \$sent == *'"line":'* ]]; then
+  echo 'gh: rejected (HTTP $rejectsLines)' >&2
+  exit 1
+fi
+''');
+  _run('chmod', ['+x', gh.path]);
+  return directory;
+}
+
+/// 偽の `gh` が受け取った、メソッドと URL と本文。
+List<(String, Map<String, Object?>)> _calls(String directory) {
+  final log = File(p.join(directory, 'log'));
+  if (!log.existsSync()) return const [];
+  return [
+    for (final line in log.readAsLinesSync())
+      if (jsonDecode(line) case {
+        'target': final String target,
+        'sent': final Map<String, Object?> sent,
+      })
+        (target, sent),
+  ];
+}
+
+String _clone(String origin, String branch, int? depth) {
+  final clone = p.join(_temporary(), 'clone');
+  _git(origin, [
+    'clone',
+    '-q',
+    if (depth != null) '--depth=$depth',
+    '--branch=$branch',
+    'file://$origin',
+    clone,
+  ]);
+  return clone;
 }
 
 String _temporary() {
