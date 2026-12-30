@@ -6,7 +6,7 @@ topics: [cli, code-quality, metrics, static-analysis]
 screenshots:
   - description: The same change in dart analyze, which passes, and in dart_ratchet, which fails because complexity rose from 12 to 18.
     path: doc/images/difference.png
-  - description: A function already over the limit is accepted. Making it worse fails, and improving it lowers the accepted value.
+  - description: A function already over the limit is accepted. Making it worse fails. Recording an improvement lowers the accepted value.
     path: doc/images/ratchet.png
 
 environment:

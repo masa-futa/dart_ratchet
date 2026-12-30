@@ -6,7 +6,9 @@ A CLI and GitHub Action that measures Dart / Flutter code quality and fails CI *
 
 ## How it differs from `dart analyze`
 
-`dart analyze` checks the code against rules. `dart_ratchet` measures each function and compares the numbers with how they were before.
+`dart analyze` checks the code against rules. `dart_ratchet` measures the code and compares the numbers with how they were before.
+
+One of those numbers is complexity, which counts the paths through a function. It starts at 1 and goes up by one for each `if`, loop, `case`, `&&` and so on. The default limit is 15.
 
 ![The same pull request in both tools. dart analyze looks at the code as it is now and finds no issues. dart_ratchet sees that the complexity went from 12 to 18, over the limit of 15, and fails.](https://raw.githubusercontent.com/masa-futa/dart_ratchet/main/doc/images/difference.png)
 
@@ -16,6 +18,8 @@ A CLI and GitHub Action that measures Dart / Flutter code quality and fails CI *
 | Finds | Type errors, likely bugs, style problems | Functions that grow too complex, deep or long, and more `!`, `as` and `dynamic` |
 | Compares with | Nothing; only the current code | The recorded values, or the base of the pull request |
 | Code that was already bad | Reported every time, until you fix, ignore or turn it off | Accepted, as long as it does not get worse |
+
+By default, CI fails when complexity or nesting goes over its limit, or gets worse when it is already over. The other metrics only warn. You can change this in `quality.yaml`.
 
 It does not replace `dart analyze`. Run both; the GitHub Action shows the two results in one table.
 
