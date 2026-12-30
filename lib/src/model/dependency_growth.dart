@@ -1,4 +1,5 @@
 import 'dart:collection';
+import 'dart:math';
 
 import 'cycles.dart';
 import 'file_structure.dart';
@@ -46,52 +47,71 @@ List<CycleGrowth> findGrowth({
   required Dependencies base,
   required Dependencies now,
 }) {
-  final oldNames = _matchMoved(gone: base.keys, now: now.keys);
-  String before(String file) => oldNames[file] ?? file;
+  final before = _Base(base, now.keys);
+  return [
+    for (final group in connectedFiles(now))
+      if (group.length > 1) ?_growthOf(group.toList()..sort(), now, before),
+  ]..sort((a, b) => a.way.first.compareTo(b.way.first));
+}
 
-  final baseCycles = <String, int>{};
-  for (final (index, group) in connectedFiles(base).indexed) {
-    if (group.length < 2) continue;
-    for (final file in group) {
-      baseCycles[file] = index;
+/// Null if the cycle of [files] is not worth a warning.
+CycleGrowth? _growthOf(List<String> files, Dependencies now, _Base base) {
+  final kept = <int, int>{};
+  for (final file in files) {
+    if (base.cycleOf(file) case final cycle?) {
+      kept[cycle] = (kept[cycle] ?? 0) + 1;
     }
   }
+  final most = kept.values.fold(0, max);
+  if (most == files.length) return null;
+  final isNewCycle = kept.isEmpty && files.length > 2;
+  if (!isNewCycle && files.any(base.isMissing)) return null;
 
-  final found = <CycleGrowth>[];
-  for (final group in connectedFiles(now)) {
-    if (group.length < 2) continue;
-    final kept = <int, int>{};
-    for (final file in group) {
-      if (baseCycles[before(file)] case final cycle?) {
-        kept[cycle] = (kept[cycle] ?? 0) + 1;
+  final causes = [
+    for (final file in files)
+      for (final target in now[file]!)
+        if (files.contains(target) && !base.connects(file, target))
+          (file, target),
+  ];
+  final (file, target) = causes.first;
+  return CycleGrowth(
+    files: files,
+    before: most < 2 ? 0 : most,
+    way: [file, ..._shortestWay(target, file, now)],
+    otherCauses: causes.length - 1,
+  );
+}
+
+/// The base commit, looked up by the paths that files have now.
+final class _Base {
+  _Base(this._dependencies, Iterable<String> now)
+    : _oldNames = _matchMoved(gone: _dependencies.keys, now: now) {
+    for (final (index, group) in connectedFiles(_dependencies).indexed) {
+      if (group.length < 2) continue;
+      for (final file in group) {
+        _cycles[file] = index;
       }
     }
-    final most = kept.values.fold(0, (a, b) => a > b ? a : b);
-    if (most == group.length) continue;
-    final hasNewFile = group.any((file) => !base.containsKey(before(file)));
-    if (hasNewFile && (kept.isNotEmpty || group.length < 3)) continue;
-
-    final files = group.toList()..sort();
-    final causes = [
-      for (final file in files)
-        for (final target in now[file]!)
-          if (group.contains(target) &&
-              !(base[before(file)]?.contains(before(target)) ?? false) &&
-              (baseCycles[before(file)] == null ||
-                  baseCycles[before(file)] != baseCycles[before(target)]))
-            (file, target),
-    ];
-    final (file, target) = causes.first;
-    found.add(
-      CycleGrowth(
-        files: files,
-        before: most < 2 ? 0 : most,
-        way: [file, ..._shortestWay(target, file, now)],
-        otherCauses: causes.length - 1,
-      ),
-    );
   }
-  return found..sort((a, b) => a.way.first.compareTo(b.way.first));
+
+  final Dependencies _dependencies;
+  final Map<String, String> _oldNames;
+  final _cycles = <String, int>{};
+
+  String _oldName(String file) => _oldNames[file] ?? file;
+
+  bool isMissing(String file) => !_dependencies.containsKey(_oldName(file));
+
+  /// A number for the cycle that [file] was in, or null.
+  int? cycleOf(String file) => _cycles[_oldName(file)];
+
+  /// Whether [file] already used [target], or both were in the same cycle.
+  bool connects(String file, String target) {
+    final uses = _dependencies[_oldName(file)] ?? const [];
+    final cycle = cycleOf(file);
+    return uses.contains(_oldName(target)) ||
+        cycle != null && cycle == cycleOf(target);
+  }
 }
 
 /// The files on the shortest way from [start] to [end], without [end].

@@ -12,8 +12,6 @@ import '../baseline/progress.dart';
 import '../baseline/reference.dart';
 import '../config/config.dart';
 import '../evaluate/evaluate.dart';
-import '../model/cycles.dart';
-import '../model/dependency_growth.dart';
 import '../model/failure.dart';
 import '../model/file_structure.dart';
 import '../model/measurement.dart';
@@ -97,16 +95,15 @@ final class CheckCommand extends Command<int> {
           ? (source) => structures.add(readStructure(source))
           : null,
     );
-    // Names from generated parts are left out, because files that are not
-    // committed are missing when the base commit is measured.
-    final uses = collectUses(
-      structures,
-      findPackage: Packages(project.root, result.files).find,
-    );
-    final dependencies = growth.enabled
-        ? dependenciesOf(uses, structures)
-        : null;
     final baseDependencies = baseReport?.dependencies;
+    final compared = growth.enabled
+        ? compareDependencies(
+            structures,
+            findPackage: Packages(project.root, result.files).find,
+            base: baseDependencies,
+            severity: growth.severity,
+          )
+        : null;
     final measurements = _withBefore(result.measurements, config, before);
     final report = Report(
       files: result.files.length,
@@ -126,17 +123,10 @@ final class CheckCommand extends Command<int> {
           measurements: measurements,
           baseline: baseline ?? before,
         ),
-        if (dependencies != null && baseDependencies != null)
-          ...growthFindings(
-            metric: CircularDependency.id,
-            severity: growth.severity,
-            base: baseDependencies,
-            now: dependencies,
-            uses: uses,
-          ),
+        ...?compared?.findings,
       ]..sort((a, b) => Measurement.compare(a.measurement, b.measurement)),
       measurements: measurements,
-      dependencies: dependencies,
+      dependencies: compared?.dependencies,
       isGrowthJudged: baseDependencies != null,
     );
     writeResult(
