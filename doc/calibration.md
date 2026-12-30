@@ -177,18 +177,18 @@ The samples are small, and the large cycles were not read in full.
 
 | Repository | Comments | For the whole file | Diagnostics | Commits that raised it |
 | --- | --- | --- | --- | --- |
-| masa-futa/scenario_patrol | 6 | 0 | 6 | 3 of 45 |
+| masa-futa/scenario_patrol | 6 | 0 | 6 | 3 of 44 |
 | masa-futa/flutter_boiler_template | 0 | 0 | 0 | 0 of 12 |
 | VeryGoodOpenSource/very_good_cli | 2 | 0 | 2 | 6 of 584 |
 | felangel/bloc | 46 | 9 | 49 | 42 of 931 |
 | rrousselGit/riverpod | 79 | 9 | 79 | 117 of 1280 |
 | flutter/samples | 6 | 0 | 6 | 27 of 784 |
 
-The commits are those on the main branch that touch Dart code. A few old files that no longer parse are left out. The most common diagnostics are `invalid_export_of_internal_element` (31), `library_private_types_in_public_api` (13) and `invalid_use_of_protected_member` (10).
+The commits are those on the main branch, up to the versions linked at the top, that touch Dart code. A few old files that no longer parse are left out. The most common diagnostics are `invalid_export_of_internal_element` (31), `library_private_types_in_public_api` (13) and `invalid_use_of_protected_member` (10).
 
 The counts match the analyzer's own reading of the comments except in riverpod, where it finds 100. The difference is text after a comma, such as `a, not public API`, which it reads as another name.
 
-An AI reviewer read the code of 20 increases, at most one per commit, and decided whether a warning was worth a look. 8 of 20 (40%) were. 18 were chosen at random with a fixed number per repository, and 2 more from all repositories together to reach 20. The share is a rough guide: 5 of the 8 were close calls.
+An AI reviewer read the code of 20 increases, at most one per commit, and decided whether a warning was worth a look. 8 of 20 (40%) were. We first chose 19 at random, with a fixed number per repository, and dropped one that was text in a string. 2 more came from all repositories together, to reach 20. The share is a rough guide: 5 of the 8 were close calls.
 
 - **Disabled by default.** This is below the 70% we require. We first meant to drop any metric that misses this often, and changed that after seeing the result: it is useful to a team that wants to review every `// ignore:`, justified or not
 - **When not to use it.** Packages that use their own internal, protected or deprecated API, or support several SDK versions, silence diagnostics for good reasons, and the count cannot tell these apart. If you only want a reason for each comment, or to find ones that are not needed, use the lints `document_ignores` and `unnecessary_ignore`

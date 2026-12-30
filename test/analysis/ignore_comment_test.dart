@@ -34,11 +34,18 @@ void main() {
     ('// ignore: a because of b', 1),
     ('// ignore: a - why', 1),
     ('// ignore: a // why, really', 1),
+    ('// ignore: a, b -- why', 2),
+    ('// ignore: a, b // why', 2),
+    ('// ignore: a, b (why)', 2),
+    ('// ignore: a\twhy', 1),
     ('// ignore_for_file: a, type=lint', 2),
+    ('//ignore_for_file: a', 1),
+    ('//  ignore_for_file: a', 1),
     // The analyzer reads `from` and `b` as names here.
     ('// ignore: a, from riverpod', 1),
     ('// ignore: a, from riverpod, internal', 1),
     ('// ignore: a, b why', 1),
+    ('// ignore: a, b 理由', 1),
     // It reads `not` as a name too, which silences nothing.
     ('// ignore: not public', 1),
     ('// ignore:', 0),
@@ -48,6 +55,12 @@ void main() {
     ('// ignore: a. why', 0),
     ('// ignore: a(why)', 0),
     ('// ignore: a-b, c', 0),
+    ('// ignore: 1a', 0),
+    ('// ignore: p/1a', 0),
+    ('// ignore: type, a', 0),
+    ('// ignore: type=a/b', 0),
+    ('// ignore: a\u3000why', 0),
+    ('// ignore: a\u00a0why', 0),
     ('//\tignore: a', 0),
     ('// ignore : a', 0),
     ('// Ignore: a', 0),
@@ -100,6 +113,12 @@ void c() {
 '''),
       [4, 4, 6, 10, 13, 18, 20],
     );
+  });
+
+  test('is on the last line of a multi-line string before it', () {
+    expect(lines('var a = [\n  \'\'\'\nx\n\'\'\' // ignore: a\n  ,\n];\n'), [
+      4,
+    ]);
   });
 
   test('reads CRLF', () {

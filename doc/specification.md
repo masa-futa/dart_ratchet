@@ -29,7 +29,7 @@ A value is a violation when it is over the threshold. [calibration.md](calibrati
 
 Change frequency (number of changes × cyclomatic complexity) does not affect the verdict. The `hotspots` command lists the top files (2.4). Neither do the dependencies between directories, which the `modules` command lists (2.5), and files that depend on each other in a circle, which the `cycles` command lists (2.6).
 
-**Which metrics are offered.** A new metric is measured on public repositories first. It is enabled by default only if at least 70% of a sample of its warnings is worth a look. Below that, it can be offered disabled by default if a concrete use can be named and syntax alone gives an exact count; calibration.md then gives the measured share and when not to use it. What `dart analyze` already reports is not offered.
+**Which metrics are offered.** A new metric is measured on public repositories first. It is enabled by default only if at least 70% of a sample of its warnings is worth a look. Below that, it can be offered disabled by default if a concrete use can be named and syntax alone gives a count that can be checked by hand; calibration.md then gives the measured share and when not to use it. What `dart analyze` already reports is not offered.
 
 ### 2.1 What counts as a function
 
@@ -48,7 +48,7 @@ Change frequency (number of changes × cyclomatic complexity) does not affect th
 - **`!`**: the postfix `!` and null-assert patterns. **`as`**: cast expressions and cast patterns, but not `as` in imports. **`dynamic`**: the type where it is written explicitly
 - **Silenced diagnostics**: the names in `// ignore:` and `// ignore_for_file:` comments, so `// ignore: a, b` is 2. Both kinds count the same
   - The form is the one `dart analyze` accepts: `ignore:` after two or more slashes, `ignore_for_file:` after exactly two, with only spaces before the word. `type=lint` and `plugin/name` are names
-  - The first name counts whatever text follows it. A later one counts only if a comma or the end follows, and reading stops at the first item that is not a name. So `a, from riverpod` is 1, although the analyzer also reads `from` as a name. In the same way `a, b reason` is 1, and `not public` is 1
+  - The first name counts whatever text follows it. A later one does not count if a word follows, and reading stops at the first item that is not a name. So `a, b -- reason` is 2 and `a, from riverpod` is 1, although the analyzer also reads `from` as a name. For the same reason `a, b reason` is 1. `not public` is 1
   - Text in strings, `/* */` comments and YAML files do not count
   - The line is that of the code the comment belongs to: its own line after code, otherwise the next line of code
 - Complexity and nesting ignore everything inside annotations
