@@ -161,6 +161,32 @@ void main() {
       expect(result.outputs, containsPair('code', '0'));
     });
 
+    test('compares cycles with the base when the PR turns that on, without '
+        'generated parts that are not committed', () {
+      const b = "import 'a.dart';\nclass B { Generated? g; }\n";
+      Map<String, Object?> measure(String bSource) {
+        final repo = _Repository({
+          '.gitignore': '*.g.dart',
+          'lib/a.dart':
+              "import 'b.dart';\npart 'a.g.dart';\nclass A { B? b; }\n",
+          'lib/b.dart': b,
+        });
+        final pull = repo.pullRequest({
+          'quality.yaml': 'metrics: {circular-dependency: true}',
+          'lib/a.g.dart': "part of 'a.dart';\nclass Generated {}\n",
+          'lib/b.dart': bSource,
+        });
+        final report = jsonDecode(
+          File(pull.measure().outputs['report']!).readAsStringSync(),
+        ) as Map<String, Object?>;
+        expect((report['dependencies']! as Map)['compared'], isTrue);
+        return report;
+      }
+
+      expect(measure('$b// Changed.\n')['findings'], isEmpty);
+      expect(measure('$b// Changed.\nA? a;\n')['findings'], hasLength(1));
+    });
+
     test('measures the base commit with the config of the PR', () {
       final repo = _Repository({
         'lib/a.dart': _source(8),

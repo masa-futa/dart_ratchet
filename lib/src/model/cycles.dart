@@ -44,7 +44,7 @@ List<Cycle> findCycles(Uses uses) {
       file: uses[file]!.keys.toList()..sort(),
   };
   final cycles = <Cycle>[];
-  for (final group in _connected(next)) {
+  for (final group in connectedFiles(next)) {
     if (group.length < 2) continue;
     final files = group.toList()..sort();
     cycles.add(
@@ -72,7 +72,7 @@ List<Cycle> findCycles(Uses uses) {
 
 /// The strongly connected components (Kosaraju's algorithm). Does not recurse,
 /// because a chain of files can be longer than the stack is deep.
-Iterable<Set<String>> _connected(Map<String, List<String>> next) sync* {
+Iterable<Set<String>> connectedFiles(Map<String, List<String>> next) sync* {
   final previous = <String, List<String>>{};
   next.forEach((file, targets) {
     for (final target in targets) {

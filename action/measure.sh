@@ -80,7 +80,7 @@ if [[ -n $PR_BASE_SHA ]]; then
   if [[ $base -eq 0 ]]; then
     check+=(--base-report "$work/base.json")
   elif [[ -f $root/quality_baseline.json ]]; then
-    echo '::warning title=dart_ratchet::Could not measure the base commit, so the "Before" values are left out.'
+    echo '::warning title=dart_ratchet::Could not measure the base commit, so the "Before" values are left out, and circular-dependency is not judged if it is on.'
   else
     # Without a reference, regressions would pass and existing violations would fail.
     can_judge=false

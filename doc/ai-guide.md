@@ -4,7 +4,7 @@ How to check quality after changing code, and fix any regressions. From `AGENTS.
 
 ## Steps
 
-1. Measure the state before your change. Skip this if there is a baseline (`quality_baseline.json`)
+1. Measure the state before your change. Skip this if there is a baseline (`quality_baseline.json`), unless `quality.yaml` turns on `circular-dependency`
 
    ```console
    $ dart_ratchet check --format json --output /tmp/before.json
@@ -46,7 +46,7 @@ Do not do any of the following to make the check pass. If you think one is neces
 ## Text to paste
 
 ```markdown
-Before changing Dart code, run `dart_ratchet check --format json --output /tmp/before.json` if there is no `quality_baseline.json`.
+Before changing Dart code, run `dart_ratchet check --format json --output /tmp/before.json` if there is no `quality_baseline.json`, or if `quality.yaml` turns on `circular-dependency`.
 After the change, run `dart_ratchet check --format json`, adding `--base-report /tmp/before.json` if you ran the step above.
 If the exit code is 1, fix the entries in `findings` whose `severity` is `error` and whose `status` is not `existing`.
 If it is 2, there is no verdict: fix the cause shown on stderr.

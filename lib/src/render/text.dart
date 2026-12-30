@@ -3,6 +3,10 @@ import '../model/report.dart';
 import 'plural.dart';
 import 'printable.dart';
 
+/// Shown so that a metric that is on does not seem to have passed.
+const notJudged =
+    'Not judged: circular-dependency (needs a base report with the metric on)';
+
 /// Text for people to read.
 String renderText(Report report) {
   final labels = {for (final m in report.metrics) m.id: m.label};
@@ -20,7 +24,7 @@ String renderText(Report report) {
       ),
     );
     for (final detail in m.details) {
-      buffer.writeln('    $detail');
+      buffer.writeln('    ${printable(detail)}');
     }
   }
   if (buffer.isNotEmpty) buffer.writeln();
@@ -43,6 +47,7 @@ String renderText(Report report) {
       'Suppression comments: ${report.suppressions.length} '
       '(${counted(report.suppressed, 'measurement')} suppressed)',
     );
+  if (report.isGrowthUnjudged) buffer.writeln('$notJudged.');
   if (report.improved > 0) {
     buffer.writeln(
       'Improved since the baseline: '

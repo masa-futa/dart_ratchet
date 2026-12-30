@@ -16,14 +16,15 @@ Sample: [test/fixtures/report.json](../test/fixtures/report.json)
 | `metrics[]` | All metrics, in registration order. Disabled ones are included with `enabled: false` |
 | `suppressions[]` | The suppression comments (file, line, metrics, reason) |
 | `findings[]` | Violations (see the table below) |
-| `measurements[]` | All measured values |
+| `measurements[]` | All measured values. `circular-dependency` has none, only findings |
+| `dependencies` | Only if `circular-dependency` is enabled. `files` has every measured file with the files it uses, and `compared` says whether they were compared with a base report |
 
 `findings[]` and `measurements[]` are sorted by file, line, symbol and metric, in that order. Strings are compared by code unit.
 
 | Field | Description | findings | measurements |
 | --- | --- | --- | --- |
 | `metric` / `file` / `symbol` | The matching key. `symbol` is empty for per-file metrics | Yes | Yes |
-| `line` | Line of the declaration's name. For per-file metrics, the first occurrence. For `ignore-comment`, occurrences are on the line of code the comment belongs to | Yes | Yes |
+| `line` | Line of the declaration's name. For per-file metrics, the first occurrence. For `ignore-comment`, occurrences are on the line of code the comment belongs to. For `circular-dependency`, always 1 | Yes | Yes |
 | `value` | Current value | Yes | Yes |
 | `before` | Value at the base commit, or `null` if unknown | Yes | Yes |
 | `occurrences` | Lines where a per-file metric occurs | Yes | Yes |

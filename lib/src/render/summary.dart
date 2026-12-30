@@ -7,6 +7,7 @@ import '../model/report.dart';
 import 'markdown.dart';
 import 'plural.dart';
 import 'printable.dart';
+import 'text.dart' show notJudged;
 
 /// Marks the comment so that later runs can find and update it. [id] tells
 /// apart several summaries on the same PR.
@@ -289,7 +290,8 @@ String _settings(Report report) {
   ];
   return 'Disabled metrics: '
       '${disabled.isEmpty ? 'none' : disabled.join(', ')} / '
-      'Suppression comments: ${report.suppressions.length}';
+      'Suppression comments: ${report.suppressions.length}'
+      '${report.isGrowthUnjudged ? ' / $notJudged' : ''}';
 }
 
 List<String> _list(String title, List<String> items) => items.isEmpty
