@@ -4,14 +4,14 @@ How to check quality after changing code, and fix any regressions. From `AGENTS.
 
 ## Steps
 
-1. Measure the state before your change. You can skip this if there is a baseline (`quality_baseline.json`)
+1. Measure the state before your change. Skip this if there is a baseline (`quality_baseline.json`)
 
    ```console
    $ dart_ratchet check --format json --output /tmp/before.json
    ```
 
 2. Change the code
-3. Measure
+3. Measure. If you skipped step 1, leave out `--base-report /tmp/before.json`
 
    ```console
    $ dart_ratchet check --base-report /tmp/before.json --format json --output /tmp/after.json

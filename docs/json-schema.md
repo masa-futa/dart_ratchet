@@ -10,7 +10,7 @@ Sample: [test/fixtures/report.json](../test/fixtures/report.json)
 | `summary.passed` | Whether the check passed |
 | `summary.errors` / `warnings` | Number of `new` and `worsened` findings. `existing` is not included |
 | `summary.existing` | Number of accepted existing violations |
-| `summary.improved` | Number of entries better than the reference. If it is 1 or more, `dart_ratchet baseline` can update the reference |
+| `summary.improved` | Number of entries better than the baseline; always 0 without a baseline file. If it is 1 or more, `dart_ratchet baseline` can update the reference |
 | `summary.files` / `excludedFiles` | Number of files measured / number left out by `exclude` or detected as generated code |
 | `summary.suppressed` | Number of items removed by suppression comments |
 | `metrics[]` | All metrics, in registration order. Disabled ones are included with `enabled: false` |
@@ -46,7 +46,7 @@ This is the output of `dart_ratchet hotspots --format json`. Its `schemaVersion`
 | Field | Description |
 | --- | --- |
 | `tool` | Name and version of the CLI |
-| `files` / `excludedFiles` | Number of files measured / number left out by `exclude` |
+| `files` / `excludedFiles` | Number of files measured / number left out by `exclude` or detected as generated code |
 | `shallow` | `true` if only part of the history was read because the clone is shallow |
 | `since` | The `--since` date, or `null` if not given |
 | `hotspots[]` | Highest score first, ties ordered by path, up to the `--top` count |

@@ -2,7 +2,7 @@
 
 This compares the versions published on pub.dev as of 2026-12-30, based on reading their READMEs, documentation and source. We did not run them to compare accuracy. "Not found" means we did not find it in what we read.
 
-| | [dartrics](https://pub.dev/packages/dartrics) 1.6.1 | [loam](https://pub.dev/packages/loam) 0.1.18 | [crap4dart](https://pub.dev/packages/crap4dart) 0.33.1 | [assay_cli](https://pub.dev/packages/assay_cli) 0.2.0 | [flutter_quality_ratchet](https://pub.dev/packages/flutter_quality_ratchet) 0.1.1 | dart_ratchet (planned) |
+| | [dartrics](https://pub.dev/packages/dartrics) 1.6.1 | [loam](https://pub.dev/packages/loam) 0.1.18 | [crap4dart](https://pub.dev/packages/crap4dart) 0.33.1 | [assay_cli](https://pub.dev/packages/assay_cli) 0.2.0 | [flutter_quality_ratchet](https://pub.dev/packages/flutter_quality_ratchet) 0.1.1 | dart_ratchet |
 | --- | --- | --- | --- | --- | --- | --- |
 | Main purpose | Measuring metrics and improving them with AI | Unused code, duplication, sloppiness typical of AI | Risk from complexity and test coverage | Checking rules | Line counts and counts of banned patterns | Stopping metrics from getting worse |
 | Cyclomatic complexity | Yes | Yes | Yes | Yes | Not found | Yes |

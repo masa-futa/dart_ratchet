@@ -55,7 +55,7 @@ The supported event is `pull_request`. The Action fails on `pull_request_target`
 | `working-directory` | `.` | Location of the package to measure |
 | `analyze` / `tests` / `arch-tests` | None | Output file of each tool, relative to `working-directory`. If omitted, the check does not appear in the table |
 | `comment` | `true` | Whether to post the summary on the PR |
-| `line-comments` | `true` | Whether to post up to 10 comments on the lines that caused the failure |
+| `line-comments` | `true` | Whether to post up to 10 comments on the quality metric violations that made the check fail |
 
 The outputs are `passed` (`true` if the check passed) and `report` (location of the JSON from `check`). Dart 3.13 or later is required.
 
@@ -68,4 +68,5 @@ PRs from forks get no comments, because GitHub does not grant them write permiss
 - JSON format: [docs/json-schema.md](docs/json-schema.md)
 - Specification: [docs/specification.md](docs/specification.md)
 - How the thresholds were chosen: [docs/calibration.md](docs/calibration.md)
+- Decision on dependency rules: [docs/decisions/dependency-rules.md](docs/decisions/dependency-rules.md)
 - Workflow and review criteria: [CONTRIBUTING.md](CONTRIBUTING.md)

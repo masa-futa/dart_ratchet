@@ -91,7 +91,7 @@ metrics:
     shared-fields: [state]
 ```
 
-- A file is treated as if it matched `exclude` when a comment before the first code contains `GENERATED` and either `DO NOT MODIFY` or `DO NOT EDIT`, on the same line or on adjacent lines. Case is ignored. In `///` comments they must be on the same line
+- A file is treated as if it matched `exclude` when a comment before the first code contains `GENERATED` and either `DO NOT MODIFY` or `DO NOT EDIT`, on the same line or on adjacent comment lines (blank lines between them are ignored). Case is ignored. In `///` comments they must be on the same line. Text that says `NOT GENERATED` does not count
 - Hidden directories, a `build` directory next to a `pubspec.yaml`, and links inside directories are not read. If there is no file to measure, the exit code is 2
 - Without a configuration file, `recommended` is used. `exclude` adds to the preset, while `paths` and the settings of each metric replace the preset's values with the ones you write. `exclude` takes globs matched against paths relative to the root; write a directory as `lib/x/**`
 - If `paths` is omitted, `lib` and `bin` are measured, whichever exist. Paths passed to `check` take precedence
@@ -130,10 +130,10 @@ metrics:
 - There is one summary comment per PR. It contains a hidden marker and is updated on every push
 - Each check passes or fails as follows. Checks that were not supplied do not appear in the table
   - `dart analyze`: ERROR and WARNING fail. INFO is only counted
-  - Tests and dependency rules: fail if there is at least one failure or if there are 0 tests. If every test was skipped, that is not 0 tests, and the check passes
+  - Tests and dependency rules: fail if there is at least one failure, if there are 0 tests, or if the test runner itself reports failure. If every test was skipped, that is not 0 tests, and the check passes
   - If a result cannot be read (the file is missing, cut short or malformed), the check does not pass. The summary is written first, then the run ends with exit code 2
-- Comments on diff lines cover only causes of failure in files the PR changed, up to 10. The same finding is located by its marker and updated. The comment goes on the file instead of a line when the line with the declaration's name is not in the diff, when the metric is per-file, or when the file differs between the merge result and the PR head. Comments on resolved findings are kept
-- Details of every item appear on the Actions run's summary page
+- Comments on diff lines cover only the violations of quality metrics that made the check fail, in files the PR changed, up to 10. The same finding is located by its marker and updated. The comment goes on the file instead of a line when the line with the declaration's name is not in the diff, when the metric is per-file, or when the file differs between the merge result and the PR head. Comments on resolved findings are kept
+- The full text output of `check` appears on the Actions run's summary page, cut at 900,000 bytes. Existing violations appear there only as a count
 - The base commit is also measured, to show "Before → After"
 - The results of `dart analyze`, tests and dependency rules are combined into one table
 - The only permissions are `contents: read` and `pull-requests: write`
@@ -147,5 +147,5 @@ metrics:
 
 - Only `lib/src/analysis/` uses `analyzer`
 - The tool is installed with `dart pub global activate`, not added to the target app's `dev_dependencies`
-- `dart_arch_test` 0.3.x needs `analyzer` below 12, so it is not a dependency of this CLI. Run it from your own tests or from a separate package
+- `dart_arch_test` 0.3.x needs `analyzer` below 12, so it is not a dependency of this CLI. Dependency rules are checked by a separate tool whose test results are passed to `report --arch-tests` ([why](decisions/dependency-rules.md))
 - Dart 3.13 or later
