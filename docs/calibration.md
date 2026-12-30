@@ -1,6 +1,6 @@
-# しきい値の根拠
+# How the thresholds were chosen
 
-`recommended` の既定値を、公開リポジトリ6件(2026年12月30日時点)の実測で確かめた記録です。リポジトリ内のすべてのパッケージの `lib`(examples や tools を含む)を、LCOM4 も有効にして測りました。`build`、`bricks`、`templates` のディレクトリと、`exclude` の既定値と生成コードの判定に当たるファイルは除きました。
+This records how we checked the `recommended` defaults against measurements of 6 public repositories (as of December 30, 2026). We measured the `lib` of every package in each repository, including examples and tools, with LCOM4 enabled too. We left out `build`, `bricks` and `templates` directories, and files caught by the default `exclude` or detected as generated code.
 
 ```yaml
 # quality.yaml
@@ -9,14 +9,14 @@ metrics:
 ```
 
 ```console
-$ dart_ratchet check --root <リポジトリ> --config quality.yaml --format json <各パッケージの lib>
+$ dart_ratchet check --root <repository> --config quality.yaml --format json <lib of each package>
 ```
 
-## 分布
+## Distribution
 
-値は「95パーセンタイル / 99パーセンタイル / 最大 / しきい値を超えた割合」です。
+Each cell is "95th percentile / 99th percentile / maximum / share over the threshold". The threshold is in parentheses in the column heading.
 
-| リポジトリ | ファイル数 | 循環的複雑度(15) | ネスト(4) | 行数(50) | 引数(5) | LCOM4(1) |
+| Repository | Files | Cyclomatic complexity (15) | Nesting (4) | Lines (50) | Parameters (5) | LCOM4 (1) |
 | --- | --- | --- | --- | --- | --- | --- |
 | [masa-futa/scenario_patrol](https://github.com/masa-futa/scenario_patrol/tree/f305ffa) | 89 | 11 / 23 / 59 / 2.7% | 2 / 4 / 6 / 0.2% | 33 / 86 / 227 / 2.9% | 4 / 6 / 17 / 1.7% | 1 / 2 / 2 / 3.5% |
 | [masa-futa/flutter_boiler_template](https://github.com/masa-futa/flutter_boiler_template/tree/4e5e58b) | 73 | 3 / 6 / 6 / 0.0% | 1 / 2 / 2 / 0.0% | 25 / 34 / 81 / 0.6% | 4 / 22 / 22 / 1.3% | 1 / 1 / 1 / 0.0% |
@@ -25,57 +25,57 @@ $ dart_ratchet check --root <リポジトリ> --config quality.yaml --format jso
 | [rrousselGit/riverpod](https://github.com/rrousselGit/riverpod/tree/eefce89) | 296 | 9 / 20 / 217 / 1.6% | 2 / 4 / 8 / 0.3% | 38 / 81 / 828 / 2.8% | 5 / 7 / 19 / 2.8% | 2 / 3 / 3 / 5.3% |
 | [flutter/samples](https://github.com/flutter/samples/tree/6e54d90) | 308 | 3 / 8 / 33 / 0.4% | 1 / 2 / 3 / 0.0% | 49 / 92 / 384 / 4.7% | 3 / 6 / 10 / 1.1% | 1 / 2 / 3 / 4.6% |
 
-## 決めたこと
+## Decisions
 
-- **循環的複雑度 15、ネスト 4(error)**: 超えたのは多くても3%で、6件中3件は0件だった。既存の違反はベースラインで失敗にならないので、変えない
-- **行数 50、引数 5(warning)**: 超えたのは多くても6%。引数の超過には、値をまとめるクラスのコンストラクタも含まれる。warning は失敗にしないため、例外は設けない
-- **LCOM4(既定で無効)**: 下のとおり、的外れな警告が多かった。使うときは `quality.yaml` に `lcom4: true` と書く
+- **Cyclomatic complexity 15, nesting 4 (error)**: at most 3% were over, and 3 of the 6 repositories had none. The baseline keeps existing violations from failing, so these stay as they are
+- **Lines 50, parameters 5 (warning)**: at most 6% were over. Those over the parameter limit include constructors of classes that just group values. Warnings do not fail the check, so there is no exception for them
+- **LCOM4 (disabled by default)**: as described below, many warnings missed the mark. To use it, write `lcom4: true` in `quality.yaml`
 
-## LCOM4 の判定
+## Evaluating LCOM4
 
-有効にする条件を「無作為に選んだ警告20件のうち、70%以上が検討に値する」と先に決めて測りました。クラスのコードを1件ずつ読み、判定しています(判定は AI のレビュー担当)。
+Before measuring, we set the condition for enabling it: at least 70% of 20 randomly chosen warnings had to be worth considering. An AI reviewer read the code of each class and judged them one at a time.
 
-最初の規則では、測ったクラスの9〜41%(6件の合計で224件)が警告になりました。うち97件は、`.g.dart` などの名前を持たない生成コードです。残りの多くは、フィールドを使わないメソッドか、値を読むだけの getter が、別の塊に数えられたものでした。
+With the first version of the rules, 9–41% of the measured classes got a warning (224 in total across the 6 repositories). Of those, 97 were generated code without a name such as `.g.dart`. Most of the rest were methods that use no fields, or getters that only read a value, counted as separate groups.
 
-そこで、フィールドとメソッドの両方を含む塊だけを数え、先頭のコメントで生成コードを見分けるように変えました。警告は0〜5%(合計22件)に減りました。この22件から選んだ20件のうち、検討に値したのは3件(15%)です。同じクラスの複製を除くと、17件中3件です。
+So we changed the rules to count only groups that contain both a field and a method, and to recognize generated code by its leading comment. Warnings fell to 0–5% (22 in total). Of 20 chosen from those 22, 3 (15%) were worth considering. Without copies of the same class, it was 3 of 17.
 
-的外れだった主な原因は次のとおりです。
+These were the main reasons the others missed the mark.
 
-| 原因 | 件数 |
+| Cause | Count |
 | --- | --- |
-| コンストラクタや初期化子でつながっている | 7 |
-| 値と、その判定が並ぶ小さなクラス | 4 |
-| 継承元や委譲先から呼ばれている | 3 |
-| 同じ対象の状態や後始末 | 2 |
-| 使っていないフィールド | 1 |
+| Connected through a constructor or initializer | 7 |
+| Small class with values and checks on them | 4 |
+| Called from a superclass or a delegate | 3 |
+| State or cleanup of the same thing | 2 |
+| Unused field | 1 |
 
-コンストラクタでのつながりを数えると7件は減る見込みですが、残りの13件で見ても検討に値するのは3件です。構文だけでは区別できない原因が残るため、規則を足すのはここで止めました。
+Counting connections through constructors would probably remove the 7, but only 3 of the remaining 13 would be worth considering. Some causes cannot be told apart from syntax alone, so we stopped adding rules here.
 
-<details><summary>20件の判定</summary>
+<details><summary>The 20 judgments</summary>
 
-原因だけを書いた行は「的外れ」です。
+Rows that give only a cause missed the mark.
 
-| | クラス | リポジトリ | 判定 |
+| | Class | Repository | Judgment |
 | --- | --- | --- | --- |
-| 1 | [_MyAppState](https://github.com/flutter/samples/blob/6e54d90/web_embedding/ng-flutter/flutter/lib/main.dart#L22) | flutter/samples | コンストラクタ・初期化子 |
-| 2 | [_Change](https://github.com/felangel/bloc/blob/57a0226/packages/replay_bloc/lib/src/change_stack.dart#L70) | felangel/bloc | 小さな値と判定 |
-| 3 | [EmitContext](https://github.com/masa-futa/scenario_patrol/blob/f305ffa/packages/scenario_patrol_generator/lib/src/emitter/emit_context.dart#L8) | masa-futa/scenario_patrol | **検討に値する**: import の管理と採番を分けられる |
-| 4 | [ExternalProviderSubscription](https://github.com/rrousselGit/riverpod/blob/eefce89/packages/riverpod/lib/src/core/provider_subscription.dart#L352) | rrousselGit/riverpod | 継承・委譲 |
-| 5 | [ProviderSubscriptionImpl](https://github.com/rrousselGit/riverpod/blob/eefce89/packages/riverpod/lib/src/core/provider_subscription.dart#L89) | rrousselGit/riverpod | 同じ対象の状態 |
-| 6 | [CounterModel](https://github.com/flutter/samples/blob/6e54d90/add_to_app/plugin/flutter_module_using_plugin/lib/main.dart#L38) | flutter/samples | コンストラクタ・初期化子 |
-| 7 | [LegacyApiPolicy](https://github.com/rrousselGit/riverpod/blob/eefce89/packages/internal_lint/lib/src/legacy_api.dart#L19) | rrousselGit/riverpod | 小さな値と判定 |
-| 8 | [_FindNestedDependency](https://github.com/rrousselGit/riverpod/blob/eefce89/packages/riverpod_lint/lib/src/lints/provider_dependencies.dart#L52) | rrousselGit/riverpod | 継承・委譲 |
-| 9 | [IncludeSite](https://github.com/masa-futa/scenario_patrol/blob/f305ffa/packages/scenario_patrol_generator/lib/src/resolver/flows.dart#L55) | masa-futa/scenario_patrol | 小さな値と判定 |
-| 10 | [EvalFactory](https://github.com/rrousselGit/riverpod/blob/eefce89/packages/riverpod_devtool_core/lib/src/vm_service/eval.dart#L42) | rrousselGit/riverpod | **検討に値する**: 直列化のキューを分けられる |
-| 11 | [_Site](https://github.com/rrousselGit/riverpod/blob/eefce89/tools/repo_checks/lib/src/link_check.dart#L323) | rrousselGit/riverpod | コンストラクタ・初期化子 |
-| 12 | [CounterModel](https://github.com/flutter/samples/blob/6e54d90/add_to_app/prebuilt_module/flutter_module/lib/main.dart#L27) | flutter/samples | コンストラクタ・初期化子 |
-| 13 | [LinkPolicy](https://github.com/rrousselGit/riverpod/blob/eefce89/tools/repo_checks/lib/src/link_check.dart#L18) | rrousselGit/riverpod | 小さな値と判定 |
-| 14 | [_FunctionalProviderView](https://github.com/rrousselGit/riverpod/blob/eefce89/packages/riverpod/lib/src/core/provider/functional_provider.dart#L103) | rrousselGit/riverpod | 継承・委譲 |
-| 15 | [SimpleDatabase](https://github.com/flutter/samples/blob/6e54d90/background_isolate_channels/lib/simple_database.dart#L65) | flutter/samples | 同じ対象の状態 |
-| 16 | [CounterModel](https://github.com/flutter/samples/blob/6e54d90/add_to_app/fullscreen/flutter_module_fullscreen/lib/main.dart#L27) | flutter/samples | コンストラクタ・初期化子 |
-| 17 | [_Utils](https://github.com/rrousselGit/riverpod/blob/eefce89/tools/dart_mutant/lib/src/remove_widget.dart#L256) | rrousselGit/riverpod | コンストラクタ・初期化子 |
-| 18 | [_SliverVariableTreeState](https://github.com/rrousselGit/riverpod/blob/eefce89/packages/riverpod_devtool/lib/src/state_inspector/inspector.dart#L182) | rrousselGit/riverpod | 未使用のフィールド |
-| 19 | [CounterModel](https://github.com/flutter/samples/blob/6e54d90/add_to_app/android_view/flutter_module_using_plugin_android_view/lib/main.dart#L39) | flutter/samples | コンストラクタ・初期化子 |
-| 20 | [IdCatalog](https://github.com/masa-futa/scenario_patrol/blob/f305ffa/packages/scenario_patrol_generator/lib/src/resolver/id_catalog.dart#L39) | masa-futa/scenario_patrol | **検討に値する**: 読むだけの一覧に、使用の記録が同居 |
+| 1 | [_MyAppState](https://github.com/flutter/samples/blob/6e54d90/web_embedding/ng-flutter/flutter/lib/main.dart#L22) | flutter/samples | Constructor or initializer |
+| 2 | [_Change](https://github.com/felangel/bloc/blob/57a0226/packages/replay_bloc/lib/src/change_stack.dart#L70) | felangel/bloc | Small value and its checks |
+| 3 | [EmitContext](https://github.com/masa-futa/scenario_patrol/blob/f305ffa/packages/scenario_patrol_generator/lib/src/emitter/emit_context.dart#L8) | masa-futa/scenario_patrol | **Worth considering**: import management and numbering could be split |
+| 4 | [ExternalProviderSubscription](https://github.com/rrousselGit/riverpod/blob/eefce89/packages/riverpod/lib/src/core/provider_subscription.dart#L352) | rrousselGit/riverpod | Inheritance or delegation |
+| 5 | [ProviderSubscriptionImpl](https://github.com/rrousselGit/riverpod/blob/eefce89/packages/riverpod/lib/src/core/provider_subscription.dart#L89) | rrousselGit/riverpod | State of the same thing |
+| 6 | [CounterModel](https://github.com/flutter/samples/blob/6e54d90/add_to_app/plugin/flutter_module_using_plugin/lib/main.dart#L38) | flutter/samples | Constructor or initializer |
+| 7 | [LegacyApiPolicy](https://github.com/rrousselGit/riverpod/blob/eefce89/packages/internal_lint/lib/src/legacy_api.dart#L19) | rrousselGit/riverpod | Small value and its checks |
+| 8 | [_FindNestedDependency](https://github.com/rrousselGit/riverpod/blob/eefce89/packages/riverpod_lint/lib/src/lints/provider_dependencies.dart#L52) | rrousselGit/riverpod | Inheritance or delegation |
+| 9 | [IncludeSite](https://github.com/masa-futa/scenario_patrol/blob/f305ffa/packages/scenario_patrol_generator/lib/src/resolver/flows.dart#L55) | masa-futa/scenario_patrol | Small value and its checks |
+| 10 | [EvalFactory](https://github.com/rrousselGit/riverpod/blob/eefce89/packages/riverpod_devtool_core/lib/src/vm_service/eval.dart#L42) | rrousselGit/riverpod | **Worth considering**: the serialization queue could be split out |
+| 11 | [_Site](https://github.com/rrousselGit/riverpod/blob/eefce89/tools/repo_checks/lib/src/link_check.dart#L323) | rrousselGit/riverpod | Constructor or initializer |
+| 12 | [CounterModel](https://github.com/flutter/samples/blob/6e54d90/add_to_app/prebuilt_module/flutter_module/lib/main.dart#L27) | flutter/samples | Constructor or initializer |
+| 13 | [LinkPolicy](https://github.com/rrousselGit/riverpod/blob/eefce89/tools/repo_checks/lib/src/link_check.dart#L18) | rrousselGit/riverpod | Small value and its checks |
+| 14 | [_FunctionalProviderView](https://github.com/rrousselGit/riverpod/blob/eefce89/packages/riverpod/lib/src/core/provider/functional_provider.dart#L103) | rrousselGit/riverpod | Inheritance or delegation |
+| 15 | [SimpleDatabase](https://github.com/flutter/samples/blob/6e54d90/background_isolate_channels/lib/simple_database.dart#L65) | flutter/samples | State of the same thing |
+| 16 | [CounterModel](https://github.com/flutter/samples/blob/6e54d90/add_to_app/fullscreen/flutter_module_fullscreen/lib/main.dart#L27) | flutter/samples | Constructor or initializer |
+| 17 | [_Utils](https://github.com/rrousselGit/riverpod/blob/eefce89/tools/dart_mutant/lib/src/remove_widget.dart#L256) | rrousselGit/riverpod | Constructor or initializer |
+| 18 | [_SliverVariableTreeState](https://github.com/rrousselGit/riverpod/blob/eefce89/packages/riverpod_devtool/lib/src/state_inspector/inspector.dart#L182) | rrousselGit/riverpod | Unused field |
+| 19 | [CounterModel](https://github.com/flutter/samples/blob/6e54d90/add_to_app/android_view/flutter_module_using_plugin_android_view/lib/main.dart#L39) | flutter/samples | Constructor or initializer |
+| 20 | [IdCatalog](https://github.com/masa-futa/scenario_patrol/blob/f305ffa/packages/scenario_patrol_generator/lib/src/resolver/id_catalog.dart#L39) | masa-futa/scenario_patrol | **Worth considering**: a read-only catalog also keeps usage records |
 
 </details>

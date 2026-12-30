@@ -1,13 +1,22 @@
 # dart_ratchet
 
-Dart / Flutter のコード品質を数値で測り、**悪化だけ**を CI で止める CLI と GitHub Action です。
+A CLI and GitHub Action that measures Dart / Flutter code quality and fails CI **only on regressions**.
 
-> 開発中です。まだ pub.dev と GitHub Marketplace には公開していません。
+> In development. Not yet published to pub.dev or the GitHub Marketplace.
+
+## CLI
+
+```console
+$ dart pub global activate --source git https://github.com/masa-futa/dart_ratchet.git
+$ dart_ratchet check       # measure and judge
+$ dart_ratchet baseline    # accept today's violations
+$ dart_ratchet hotspots    # list complex files that change often
+```
 
 ## GitHub Action
 
 ```yaml
-name: 品質チェック
+name: Quality check
 on: pull_request
 
 permissions:
@@ -17,14 +26,14 @@ permissions:
 jobs:
   quality:
     runs-on: ubuntu-latest
-    # 続けて push したとき、古い結果でコメントを上書きしない。
+    # After several quick pushes, keep an older result from overwriting the comment.
     concurrency:
       group: quality-${{ github.event.pull_request.number }}
       cancel-in-progress: true
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 2 # 分岐元と比べるため
+          fetch-depth: 2 # to compare with the base commit
       - uses: dart-lang/setup-dart@v1
       - run: dart pub get
       - run: dart analyze --format=json > analyze.json || true
@@ -37,23 +46,27 @@ jobs:
           tests: tests.json
 ```
 
-解析とテストの失敗は、Action がまとめて合否にします。`|| true` を付けるのはそのためです。Flutter では、`setup-dart` の代わりに Flutter を入れる Action を使い、`dart` の `pub get` と `test` を `flutter` に替えてください。
+The `|| true` is there because the Action turns analysis and test failures into a single pass or fail. For Flutter, replace `setup-dart` with an action that installs Flutter, and use `flutter` instead of `dart` for `pub get` and `test`.
 
-使えるイベントは `pull_request` です。`pull_request_target` では PR の変更を測れないため、失敗にします。
+The supported event is `pull_request`. The Action fails on `pull_request_target`, because the PR's changes cannot be measured there.
 
-| 入力 | 既定 | 内容 |
+| Input | Default | Description |
 | --- | --- | --- |
-| `working-directory` | `.` | 計測するパッケージの場所 |
-| `analyze` / `tests` / `arch-tests` | なし | 各ツールの出力ファイル。`working-directory` からの相対パス。省くと表に出ない |
-| `comment` | `true` | PR に要約を投稿するか |
-| `line-comments` | `true` | 失敗の原因の行に、最大10件のコメントを投稿するか |
+| `working-directory` | `.` | Location of the package to measure |
+| `analyze` / `tests` / `arch-tests` | None | Output file of each tool, relative to `working-directory`. If omitted, the check does not appear in the table |
+| `comment` | `true` | Whether to post the summary on the PR |
+| `line-comments` | `true` | Whether to post up to 10 comments on the quality metric violations that made the check fail |
 
-出力は `passed`(合格なら `true`)と `report`(`check` の JSON の場所)です。Dart 3.13 以上が要ります。
+The outputs are `passed` (`true` if the check passed) and `report` (location of the JSON from `check`). Dart 3.13 or later is required.
 
-フォークからの PR では GitHub が書き込みの権限を渡さないため、コメントは付きません。合否と、実行結果ページの要約は同じです。
+PRs from forks get no comments, because GitHub does not grant them write permission. The verdict and the summary on the run's summary page are the same.
 
-## 文書
+## Documentation
 
-- 仕様: [docs/specification.md](docs/specification.md)
-- しきい値の根拠: [docs/calibration.md](docs/calibration.md)
-- 進め方とレビューの観点: [CONTRIBUTING.md](CONTRIBUTING.md)
+- Getting started: [docs/getting-started.md](docs/getting-started.md)
+- Guide for AI agents: [docs/ai-guide.md](docs/ai-guide.md)
+- JSON format: [docs/json-schema.md](docs/json-schema.md)
+- Specification: [docs/specification.md](docs/specification.md)
+- How the thresholds were chosen: [docs/calibration.md](docs/calibration.md)
+- Decision on dependency rules: [docs/decisions/dependency-rules.md](docs/decisions/dependency-rules.md)
+- Workflow and review criteria: [CONTRIBUTING.md](CONTRIBUTING.md)

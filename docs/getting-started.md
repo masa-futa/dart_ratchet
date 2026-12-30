@@ -1,0 +1,70 @@
+# Getting started
+
+You need Dart 3.13 or later. The `pubspec.yaml` of the project you measure does not change.
+
+## 1. Install and measure
+
+```console
+$ dart pub global activate --source git https://github.com/masa-futa/dart_ratchet.git
+$ cd <directory containing pubspec.yaml>
+$ dart_ratchet check
+```
+
+This measures `lib` and `bin` and lists the declarations that are over a threshold. If there is at least one error, the exit code is 1.
+
+## 2. Accept existing violations
+
+```console
+$ dart_ratchet baseline
+$ git add quality_baseline.json
+```
+
+Values up to the recorded ones are accepted. Only new violations, and ones that got worse than recorded, fail. When a fix brings a value down, run the same command again to lower the accepted value too.
+
+You can skip this step if you only use the GitHub Action, which compares with the PR's base commit. Create a baseline when you want the same verdict locally.
+
+## 3. Fail CI on regressions
+
+Save the [workflow in the README](../README.md#github-action) as `.github/workflows/quality.yml`. The PR gets one comment with a table of results, updated on every push.
+
+In a monorepo, call the Action once per package and set `working-directory`. Each package gets its own summary comment.
+
+Outside GitHub Actions, use the exit code of `dart_ratchet check`.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | Passed |
+| 1 | Failed because of violations |
+| 2 | No verdict, because of a configuration mistake, a syntax error or similar |
+
+## 4. Change the configuration
+
+Put only what you want to change in `quality.yaml`.
+
+```yaml
+paths: [lib, bin, tool]
+exclude:
+  - "lib/l10n/**"
+metrics:
+  cyclomatic-complexity:
+    threshold: 12
+  parameter-count: false
+  lcom4: true
+```
+
+The metrics and their defaults are in [section 2 of the specification](specification.md#2-metrics), and the syntax is in [section 3](specification.md#3-configuration-qualityyaml).
+
+To suppress a single violation, write a comment in the code with a reason. The number of suppressions is always shown.
+
+```dart
+// quality:ignore cyclomatic-complexity -- mirrors the state transition table as is
+State next(State state, Event event) {
+```
+
+## 5. Decide what to fix first
+
+```console
+$ dart_ratchet hotspots --since 2026-01-01
+```
+
+This lists files that are complex and change often, highest score first. Starting here makes it more likely that reducing existing violations pays off. Git 2.37 or later is required.
