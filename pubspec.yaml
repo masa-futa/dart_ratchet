@@ -1,0 +1,12 @@
+name: dart_ratchet
+description: Measures Dart and Flutter code quality metrics and fails CI only when they get worse than the recorded baseline.
+version: 0.1.0-dev
+repository: https://github.com/masa-futa/dart_ratchet
+topics: [cli, code-quality, metrics, static-analysis]
+publish_to: none
+
+environment:
+  sdk: ^3.13.0
+
+executables:
+  dart_ratchet:
