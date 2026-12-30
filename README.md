@@ -17,21 +17,29 @@ permissions:
 jobs:
   quality:
     runs-on: ubuntu-latest
+    # 続けて push したとき、古い結果でコメントを上書きしない。
+    concurrency:
+      group: quality-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 2 # 分岐元と比べるため
-      - uses: dart-lang/setup-dart@v1 # Flutter なら Flutter を入れる Action
+      - uses: dart-lang/setup-dart@v1
       - run: dart pub get
       - run: dart analyze --format=json > analyze.json || true
-      - run: dart test --file-reporter=json:tests.json || true
+      - run: |
+          rm -f tests.json
+          dart test --file-reporter=json:tests.json || true
       - uses: masa-futa/dart_ratchet@main
         with:
           analyze: analyze.json
           tests: tests.json
 ```
 
-解析とテストの失敗は、Action がまとめて合否にします。`|| true` を付けるのはそのためです。
+解析とテストの失敗は、Action がまとめて合否にします。`|| true` を付けるのはそのためです。Flutter では、`setup-dart` の代わりに Flutter を入れる Action を使い、`dart` の `pub get` と `test` を `flutter` に替えてください。
+
+使えるイベントは `pull_request` です。`pull_request_target` では PR の変更を測れないため、失敗にします。
 
 | 入力 | 既定 | 内容 |
 | --- | --- | --- |

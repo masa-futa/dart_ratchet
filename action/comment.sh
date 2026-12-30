@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # 要約のコメントを1件だけ投稿し、次からは更新する。投稿できなくても合否は変えない。
 set -euo pipefail
+# shellcheck source=action/common.sh
+source "$(dirname "$0")/common.sh"
 
 if [[ ! -s ${SUMMARY:-} ]]; then
   SUMMARY=$(mktemp)
-  prefix=$(git -C "$WORKING_DIRECTORY" rev-parse --show-prefix 2>/dev/null || true)
+  id=$(summary_id "$WORKING_DIRECTORY")
   printf '<!-- dart_ratchet:summary%s -->\n## ❌ 品質チェック: 実行に失敗しました\n\nActions のログを確認してください。\n' \
-    "${prefix:+ $prefix}" >"$SUMMARY"
+    "${id:+ $id}" >"$SUMMARY"
 fi
 
 comments=repos/$GITHUB_REPOSITORY/issues
