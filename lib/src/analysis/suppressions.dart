@@ -15,7 +15,8 @@ final class SuppressionComment {
   final int? targetLine;
 }
 
-final _start = RegExp(r'^//\s*quality:ignore');
+/// 書き損じも見つけて、黙って無視しないようにする。
+final _start = RegExp(r'(?:^|//|/\*)\s*quality\s*:\s*ignore');
 final _format = RegExp(
   r'^//\s*quality:ignore\s+([\w-]+(?:\s*,\s*[\w-]+)*)\s+--\s+(\S.*)$',
 );
@@ -33,7 +34,8 @@ List<SuppressionComment> parseSuppressions(
       comment = comment.next
     ) {
       final text = comment.lexeme.trimRight();
-      if (!_start.hasMatch(text)) continue;
+      final isDoc = text.startsWith('///') || text.startsWith('/**');
+      if (isDoc || !_start.hasMatch(text)) continue;
       final line = file.lineOf(comment);
       found.add(
         SuppressionComment(

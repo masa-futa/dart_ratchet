@@ -141,8 +141,11 @@ final class _Collector {
       _push(
         symbol: owner == null ? name : '$owner.$name',
         line: file.lineOf(variable.name),
-        startLine: file.startLineOf(node),
-        nodes: [variable],
+        startLine: variable == variables.variables.first
+            ? file.startLineOf(node)
+            : file.lineOf(variable.name),
+        // 1つだけの宣言では、名前より前の型や修飾子も測る。
+        nodes: [variables.variables.length == 1 ? node : variable],
         hasBody: true,
       );
     }

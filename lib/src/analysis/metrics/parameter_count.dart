@@ -1,10 +1,10 @@
-import '../../model/measurement.dart';
 import '../../model/metric_descriptor.dart';
-import '../metric.dart';
+import '../function_unit.dart';
 import '../source_file.dart';
+import 'function_metric.dart';
 
 /// 引数の数。
-final class ParameterCount implements Metric {
+final class ParameterCount extends FunctionMetric {
   const ParameterCount();
 
   @override
@@ -17,21 +17,6 @@ final class ParameterCount implements Metric {
   );
 
   @override
-  Iterable<Measurement> measure(
-    SourceFile file,
-    Map<String, List<String>> options,
-  ) sync* {
-    for (final unit in file.functions) {
-      final parameters = unit.parameters;
-      if (parameters == null) continue;
-      yield Measurement(
-        metric: descriptor.id,
-        file: file.path,
-        symbol: unit.symbol,
-        line: unit.line,
-        startLine: unit.startLine,
-        value: parameters.parameters.length,
-      );
-    }
-  }
+  int? valueOf(FunctionUnit unit, SourceFile file) =>
+      unit.parameters?.parameters.length;
 }
