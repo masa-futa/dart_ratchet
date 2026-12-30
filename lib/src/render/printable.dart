@@ -6,6 +6,8 @@ String printable(String text) => text.replaceAllMapped(
   (match) => '\\u${match[0]!.codeUnitAt(0).toRadixString(16).padLeft(4, '0')}',
 );
 
+// 行をずらす。
+
 /// Action の動作を確かめるための、わざと複雑な関数。マージしない。
 int demo(int a) {
   if (a == 1) return 1;
@@ -23,5 +25,6 @@ int demo(int a) {
   if (a == 13) return 13;
   if (a == 14) return 14;
   if (a == 15) return 15;
+  if (a == 16) return 16;
   return 0;
 }
