@@ -80,14 +80,18 @@ Three metrics are disabled by default ([measurements](calibration.md)). Turn on 
 - `ignore-comment` warns when more diagnostics are silenced with `// ignore:`. Many of these are justified, so it suits teams that review every one
 - `lcom4` warns about classes that could be split. Most of its warnings miss the mark
 
-`circular-dependency` compares with the base commit, not with a baseline file. The GitHub Action does this for you. Locally, measure the base commit first:
+`circular-dependency` compares with the base commit, not with a baseline file. The GitHub Action does this for you. Locally, measure the commit where your branch started first:
 
 ```console
-$ git worktree add --detach /tmp/base main
-$ dart_ratchet check --root /tmp/base --config quality.yaml --no-baseline --format json --output /tmp/base.json
+$ git worktree add --detach /tmp/base $(git merge-base HEAD main)
+$ dart_ratchet check --root /tmp/base --config quality.yaml --no-baseline --allow-empty --format json --output /tmp/base.json
 $ git worktree remove /tmp/base
 $ dart_ratchet check --base-report /tmp/base.json
 ```
+
+In a monorepo, add the path of the package to the root, as in `--root /tmp/base/packages/a`.
+
+If generated libraries such as the output of `flutter gen-l10n` are not committed, add them to `exclude` (for example `lib/l10n/**`). The base commit does not have them, so their cycles would be reported in every pull request.
 
 If you have a baseline file, `ignore-comment` reports nothing until you run `dart_ratchet baseline` again. That also accepts everything else that got worse, so do it from the main branch, in its own pull request.
 

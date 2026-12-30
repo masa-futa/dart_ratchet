@@ -44,7 +44,8 @@ final class CheckCommand extends Command<int> {
         'base-report',
         help:
             'JSON from running check on the base commit. Provides the "Before" '
-            'values, and also the reference if there is no baseline file.',
+            'values, and also the reference if there is no baseline file. '
+            'circular-dependency always compares with it.',
       )
       ..addFlag(
         'allow-empty',

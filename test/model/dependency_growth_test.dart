@@ -109,6 +109,27 @@ void main() {
       );
     });
 
+    test('are matched by the longest ending first', () {
+      // Without that, x/b/v.dart could be any of the two.
+      expect(
+        _growth(
+          cycle(['x/b/v.dart', 'x/b/w.dart'])..['x/c/v.dart'] = [],
+          cycle(['y/b/v.dart', 'y/b/w.dart', 'y/v.dart']),
+        ),
+        ['2>3 y/b/w.dart y/v.dart y/b/v.dart +1'],
+      );
+    });
+
+    test('are new files if they are now in two places', () {
+      expect(
+        _growth(cycle(['x/a.dart', 'x/b.dart']), {
+          ...cycle(['y/a.dart', 'y/b.dart']),
+          ...cycle(['z/a.dart', 'z/b.dart']),
+        }),
+        isEmpty,
+      );
+    });
+
     test('keep their dependencies', () {
       expect(
         _growth({

@@ -129,13 +129,13 @@ Compares the cycles of this commit with those of the base commit, and warns abou
   1. no file in it is new, or
   2. it shares no file with an earlier cycle and has 3 or more files
 - So a new file that joins a cycle does not warn, nor does one that connects two cycles, nor a cycle of two files if one of them is new
-- **New file**: one that was not measured at the base commit. A file that is gone and one that is new count as the same file if exactly these two share the longest ending of their paths, such as `home/view.dart`
-- **Value**: the number of files in the cycle. The value before is the largest number of them that were in one cycle, or 0 if there were none
+- **New file**: one that was not measured at the base commit. A file that is gone and one that is new count as the same file if exactly these two share an ending of their paths, such as `home/view.dart`. Longer endings are matched first, and matched files are left out of the next step
+- **Value**: the number of files in the cycle. The value before is the largest number of them that were in one cycle, or 0 if fewer than 2 were
 - **Place**: there is one finding per cycle, on line 1 of the first file, by path, whose new dependency helped to cause it. The detail is the shortest way around through that dependency, with up to 3 names for each step
 - **Reference**: always the report given with `--base-report`, never the baseline file. If there is none, or the metric was off when it was made, the metric is not judged, and the output says so. A change that is merged is not reported again
 - With paths, `check` sees only a part of the dependencies, so the metric is off and listed as disabled. `--only circular-dependency` with paths is an error
 - It cannot be suppressed: `// quality:ignore circular-dependency` is an error
-- **Limits**: those of 2.6. A new export can also connect files that the pull request does not change; no comment is posted on those, but the summary shows the finding
+- **Limits**: those of 2.6. Generated libraries that are not committed, such as the output of `flutter gen-l10n`, look new in every pull request if they exist when `check` runs; leave them out with `exclude`. A new export can also connect files that the pull request does not change; no comment is posted on those, but the summary shows the finding
 
 ## 3. Configuration (`quality.yaml`)
 

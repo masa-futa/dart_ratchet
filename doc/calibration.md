@@ -246,12 +246,14 @@ The answers suggested a condition: warn only if no new file is involved, or if a
 | 20 new changes that meet the condition | 15 (75%) |
 | 6 new changes that do not | 0 |
 
-- **Disabled by default for now.** 75% is over the 70% we require, but only just: 7 of the 15 were close calls, and 18 of the 20 come from riverpod and flutter/samples
+- **Disabled by default for now.** The share is over the 70% we require, but only just: 7 of the 15 were close calls, and 18 of the 20 come from riverpod and flutter/samples
 - **What it finds.** Nearly always one small declaration in the wrong file, such as a constant, a typedef or a helper. The clearest case was one constant in scenario_patrol that made a cycle grow from 8 files to 41
 - **What it misses.** 2 of the 19 judged changes that do not meet the condition were worth a look
 - **Wrong dependencies.** 3 of the 5 that missed the mark do not exist: a common name such as `value` was taken for a member of an extension. We tried to ignore names that a type also has as a member, but that removed more real dependencies than wrong ones
 
-The implementation finds every cycle that met the condition in this measurement, and 3 more: in 2 a part became a library, which the measurement took for a new file, and in 1 the files were moved and copied at once.
+The comparison in `check` finds every cycle that met the condition in this measurement, and 3 more: in 2 a part became a library, which the measurement took for a new file, and in 1 the files were moved and copied at once. One of these is change 4 of the second table, which was not worth a look. So for `check` itself, the share in the second sample is 15 of 21 (71%).
+
+In the tables below, each row is one cycle; a commit can have more. Files with syntax errors were left out, while `check` stops at them.
 
 <details><summary>The 20 changes that led to the condition</summary>
 

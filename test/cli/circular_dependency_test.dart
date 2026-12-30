@@ -54,6 +54,50 @@ void main() {
     expect(result.out, isNot(contains(_notJudged)));
   });
 
+  test('sorts the findings with the others and gives their status', () async {
+    const long = 'void g(int a, int b, int c, int d, int e, int f) {}\n';
+    final result = await check(
+      project({
+        'lib/c.dart': "import 'a.dart';\nclass C { A? a; }\n",
+        'lib/z.dart': "import 'y.dart';\nclass Z { Y? y; }\n",
+        'lib/y.dart': "import 'z.dart';\nclass Y { Z? z; }\n",
+        'lib/x.dart': "import 'y.dart';\nclass X { Y? y; }\n",
+      }),
+      {
+        'lib/b.dart': _bUsesA,
+        'lib/c.dart': "import 'a.dart';\nclass C { A? a; }\n$long",
+        'lib/y.dart':
+            "import 'x.dart';\nimport 'z.dart';\nclass Y { Z? z; X? x; }\n",
+      },
+      arguments: ['--format', 'json'],
+    );
+    expect(
+      [
+        for (final finding
+            in ((jsonDecode(result.out) as Map)['findings'] as List)
+                .cast<Map<String, Object?>>())
+          '${finding['file']} ${finding['metric']} ${finding['status']}',
+      ],
+      [
+        'lib/b.dart circular-dependency new',
+        'lib/c.dart parameter-count new',
+        'lib/y.dart circular-dependency worsened',
+      ],
+    );
+  });
+
+  test('keeps a file name with a line break on one line', () async {
+    final result = await check(
+      project({
+        'lib/a.dart': "import './b%0A::error::x.dart';\nclass A { B? b; }\n",
+        'lib/b\n::error::x.dart': _b,
+      }),
+      {'lib/b\n::error::x.dart': _bUsesA},
+    );
+    expect(result.out, contains('1 warning,'));
+    expect(result.out, isNot(contains('\n::error')));
+  });
+
   test('fails with severity error', () async {
     final result = await check(
       project({
