@@ -4,6 +4,7 @@ import 'package:args/command_runner.dart';
 
 import '../model/failure.dart';
 import '../version.dart';
+import 'baseline_command.dart';
 import 'check_command.dart';
 
 /// 終了コード。
@@ -21,7 +22,9 @@ Future<int> runCli(
   String? workingDirectory,
 }) async {
   final cwd = workingDirectory ?? Directory.current.path;
-  final runner = _Runner(out)..addCommand(CheckCommand(out: out, cwd: cwd));
+  final runner = _Runner(out)
+    ..addCommand(CheckCommand(out: out, cwd: cwd))
+    ..addCommand(BaselineCommand(out: out, cwd: cwd));
   try {
     return await runner.run(arguments) ?? ExitCodes.passed;
   } on UsageException catch (e) {

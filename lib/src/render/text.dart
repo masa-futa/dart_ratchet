@@ -1,8 +1,8 @@
 import '../model/metric_descriptor.dart';
 import '../model/report.dart';
 
-/// 人が読むテキスト。
-String renderText(Report report) {
+/// 人が読むテキスト。[improved] は基準より良くなった件数。
+String renderText(Report report, {int improved = 0}) {
   final labels = {for (final m in report.metrics) m.id: m.label};
   final buffer = StringBuffer();
   for (final finding in report.findings.where((f) => !f.isExisting)) {
@@ -37,5 +37,10 @@ String renderText(Report report) {
       '除外コメント: ${report.suppressions.length}件'
       '(外した計測 ${report.suppressed}件)',
     );
+  if (improved > 0) {
+    buffer.writeln(
+      '基準より良くなった項目が $improved件あります。`dart_ratchet baseline` で基準を更新できます',
+    );
+  }
   return buffer.toString();
 }

@@ -1,3 +1,4 @@
+import 'package:dart_ratchet/src/baseline/reference.dart';
 import 'package:dart_ratchet/src/config/config.dart';
 import 'package:dart_ratchet/src/evaluate/evaluate.dart';
 import 'package:dart_ratchet/src/model/measurement.dart';

@@ -20,7 +20,8 @@ final class AnalysisResult {
     required this.measurements,
   });
 
-  final int files;
+  /// 計測したファイルの、ルートからの相対パス。
+  final List<String> files;
   final int excludedFiles;
   final int suppressed;
   final List<Suppression> suppressions;
@@ -41,14 +42,14 @@ AnalysisResult analyzeProject({
   final measurements = <Measurement>[];
   final suppressions = <Suppression>[];
   var suppressed = 0;
-  var files = 0;
+  final files = <String>[];
   var excluded = 0;
   for (final (absolute, relative) in _dartFiles(root, paths)) {
     if (excludes.any((glob) => glob.matches(relative))) {
       excluded++;
       continue;
     }
-    files++;
+    files.add(relative);
     final source = parseSource(
       path: relative,
       content: _read(absolute, relative),
@@ -73,7 +74,7 @@ AnalysisResult analyzeProject({
       }
     }
   }
-  if (files == 0) {
+  if (files.isEmpty) {
     throw RatchetException('計測する Dart ファイルがありません(対象外 $excluded件)');
   }
   return AnalysisResult(
