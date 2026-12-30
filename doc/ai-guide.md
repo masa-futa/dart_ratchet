@@ -46,7 +46,8 @@ Do not do any of the following to make the check pass. If you think one is neces
 ## Text to paste
 
 ```markdown
-After changing Dart code, run `dart_ratchet check --format json`.
+Before changing Dart code, run `dart_ratchet check --format json --output /tmp/before.json` if there is no `quality_baseline.json`.
+After the change, run `dart_ratchet check --format json`, adding `--base-report /tmp/before.json` if you ran the step above.
 If the exit code is 1, fix the entries in `findings` whose `severity` is `error` and whose `status` is not `existing`.
 If it is 2, there is no verdict: fix the cause shown on stderr.
 Ask a person before changing a threshold, rewriting the baseline or adding `quality:ignore`.

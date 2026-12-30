@@ -94,7 +94,7 @@ metrics:
 - A file is treated as if it matched `exclude` when a comment before the first code contains `GENERATED` and either `DO NOT MODIFY` or `DO NOT EDIT`, on the same line or on adjacent comment lines (blank lines between them are ignored). Case is ignored. In `///` comments they must be on the same line. Text that says `NOT GENERATED` does not count
 - Hidden directories, a `build` directory next to a `pubspec.yaml`, and links inside directories are not read. If there is no file to measure, the exit code is 2
 - Without a configuration file, `recommended` is used. `exclude` adds to the preset, while `paths` and the settings of each metric replace the preset's values with the ones you write. `exclude` takes globs matched against paths relative to the root; write a directory as `lib/x/**`
-- If `paths` is omitted, `lib` and `bin` are measured, whichever exist. Paths passed to `check` take precedence
+- If `paths` is omitted, `lib` and `bin` are measured, whichever exist. Every path listed in `paths` must exist. Paths passed to `check` take precedence
 - A metric takes `true`, `false` or its settings. A metric set to `true` or given settings is measured even if it is disabled by default
 - Unknown keys, unknown metrics and wrong types are configuration errors (exit code 2)
 - For a one-off change, use `--only` or `--disable`. They cannot be combined. `--only` also enables metrics that the configuration disables
@@ -107,7 +107,7 @@ metrics:
 - The root is the first of these that applies: `--root`, the nearest ancestor that contains `quality.yaml` or a baseline, the directory where the command runs
 - The reference is the baseline file if there is one, otherwise `--base-report`. With neither, only the thresholds decide
 - The baseline is `quality_baseline.json`. `dart_ratchet baseline` measures everything the configuration covers, with every metric it enables, and rewrites the file. Metrics with a threshold record only violations; metrics that track increases record every value of 1 or more. The PR diff shows when something was loosened. When rewriting, the command prints separate counts for entries that were added or loosened, improved or resolved, and excluded (gone because of a threshold, the configuration or a suppression comment)
-- If any entries are better than the reference, their number and how to update are shown. Entries that disappeared because of a suppression comment or similar are not included. This never fails the check
+- If there is a baseline file and any entries are better than it, their number and how to update are shown. Entries that disappeared because of a suppression comment or similar are not included. This never fails the check
 - The statuses are as follows. `existing` does not fail the check. (b is the reference value, v is the current value)
   - Metrics with a threshold, only when v is over the threshold: `new` if there is no b or b is at or below the threshold; `worsened` if v > b; otherwise `existing`
   - Metrics that track increases: not judged without a reference. A missing b counts as 0. When v > b, the status is `new` if b is 0, otherwise `worsened`

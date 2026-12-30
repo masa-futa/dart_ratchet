@@ -27,7 +27,29 @@ You can skip this step if you only use the GitHub Action, which compares with th
 
 Save the [workflow in the README](../README.md#github-action) as `.github/workflows/quality.yml`. The PR gets one comment with a table of results, updated on every push.
 
-In a monorepo, call the Action once per package and set `working-directory`. Each package gets its own summary comment.
+In a monorepo, run the job once per package with a matrix, and set `working-directory`. Each package gets its own summary comment. Put the package in the concurrency group too; otherwise the jobs cancel each other.
+
+```yaml
+jobs:
+  quality:
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [packages/a, packages/b]
+    concurrency:
+      group: quality-${{ github.event.pull_request.number }}-${{ matrix.package }}
+      cancel-in-progress: true
+    defaults:
+      run:
+        working-directory: ${{ matrix.package }}
+    # runs-on and the other steps are the same as in the README
+    steps:
+      - uses: masa-futa/dart_ratchet@main
+        with:
+          working-directory: ${{ matrix.package }}
+          analyze: analyze.json
+          tests: tests.json
+```
 
 Outside GitHub Actions, use the exit code of `dart_ratchet check`.
 
@@ -42,7 +64,7 @@ Outside GitHub Actions, use the exit code of `dart_ratchet check`.
 Put only what you want to change in `quality.yaml`.
 
 ```yaml
-paths: [lib, bin, tool]
+paths: [lib] # every path listed here must exist
 exclude:
   - "lib/l10n/**"
 metrics:
