@@ -102,13 +102,13 @@ LCOM4 connects methods that use the same field and methods that call each other,
 - **Dependency**: file A depends on file B if the code of A contains a public name that B declares, and an import of A makes that name visible, directly or through any number of exports. This is stricter than in 2.5
   - `show` and `hide` are applied, on the import and on each export on the way. Naming something in `show` is not a use, and neither is a doc comment or an export
   - A member of an extension is visible if the extension is
-  - A name that A declares itself counts only if it is written after the prefix of the import
+  - With a prefix, the name has to be written after it. Without one, a name that A declares itself does not count. Members of extensions need neither rule
   - Every branch of a conditional import counts. Parts belong to their library, and names declared in a generated part count. `package:` URIs are resolved as in 2.5
 - **Cycle**: a largest group of 2 or more files that all reach each other. The order is the number of files from the highest, then the path of the first file
 - **Loop**: one way around inside a cycle. It starts at its first file by path. The shortest loop is listed first, its dependencies are set aside, and this repeats until no loop is left. Of several shortest ones, the one whose list of paths comes first is taken
 - Without the dependencies of its loops, a cycle would be gone, but the loops need not pass through every file, and another choice of loops can be just as valid. They help to read the cycle and do not say what to remove
 - The text shows up to 5 loops for each cycle and 3 names for each step, and how many more there are. JSON has everything
-- **Limits**: names are compared as text, so an unrelated name can connect two files. Using only the operators of an extension, or inherited members without naming the type, does not. [Many cycles are fine as they are](calibration.md#evaluating-circular-dependencies), such as a type and its variants
+- **Limits**: names are compared as text, so an unrelated name can connect two files. Using only the operators of an extension, or inherited members without naming the type, does not. Exports are not followed through files that are not measured, such as generated ones, and a name used only in a generated part does not count. Two `show` on one import are read as one. [Many cycles are fine as they are](calibration.md#evaluating-circular-dependencies), such as a type and its variants
 - The scope is `paths` and `exclude` from the configuration. Suppression comments have no effect
 - The exit code is 0. It is 2 for errors, such as a configuration or syntax error
 

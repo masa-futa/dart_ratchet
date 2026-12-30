@@ -247,6 +247,55 @@ Measured 7 files (1 excluded) / 2 cycles
       expect(await with_(' hide Twice'), isEmpty);
     });
 
+    test(
+      'is the use of a member that shares its name with a declaration here',
+      () async {
+        expect(
+          await _dependencies({
+            'lib/a.dart':
+                "import 'b.dart' as b;\nclass A {}\n"
+                'String text(DateTime d) => d.text();\n',
+            'lib/b.dart':
+                "import 'a.dart';\nextension X on DateTime {\n"
+                "  String text() => '\${A()}';\n}\n",
+          }),
+          // Names are compared as text, so b.dart seems to use text too.
+          ['lib/a.dart > lib/b.dart: text', 'lib/b.dart > lib/a.dart: A text'],
+        );
+      },
+    );
+
+    test('needs the prefix of its own import', () async {
+      expect(
+        await _dependencies({
+          'lib/a.dart':
+              "import 'b.dart' as b;\nimport 'c.dart' as c;\n"
+              'class A { final x = c.helper(); }\n',
+          'lib/b.dart': back,
+          'lib/c.dart': 'void helper() {}\n',
+        }),
+        isEmpty,
+      );
+    });
+
+    test('is found among many exports in time', () async {
+      const levels = 24;
+      expect(
+        await _dependencies({
+          'lib/a.dart': "import 'x0_0.dart';\nclass A { B? b; }\n",
+          // Each level doubles the ways to b.dart.
+          for (var i = 0; i < levels; i++)
+            for (final side in [0, 1])
+              'lib/x${i}_$side.dart': i == levels - 1
+                  ? "export 'b.dart';\n"
+                  : "export 'x${i + 1}_0.dart' hide h${i}_$side;\n"
+                        "export 'x${i + 1}_1.dart' hide g${i}_$side;\n",
+          'lib/b.dart': back,
+        }),
+        ['lib/a.dart > lib/b.dart: B', 'lib/b.dart > lib/a.dart: A'],
+      );
+    }, timeout: const Timeout(Duration(seconds: 10)));
+
     test('belongs to the library if it is in a part', () async {
       expect(
         await _dependencies({

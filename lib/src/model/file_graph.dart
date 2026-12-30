@@ -42,6 +42,27 @@ final class FileGraph {
   final _usedNames = <String, Set<String>>{};
   final _qualifiedNames = <String, Set<String>>{};
 
+  /// Every declared top-level name.
+  late final Set<String> _allDeclared = {
+    for (final declarations in _declarations.values) ...declarations.keys,
+  };
+
+  /// The names of the extensions that have a member with each name.
+  late final Map<String, Set<String>> _extensionsWith = _indexMembers();
+  final _exports = <String, List<(Link, String)>>{};
+
+  Map<String, Set<String>> _indexMembers() {
+    final index = <String, Set<String>>{};
+    for (final declarations in _declarations.values) {
+      declarations.forEach((name, signs) {
+        for (final sign in signs) {
+          if (sign != name) (index[sign] ??= {}).add(name);
+        }
+      });
+    }
+    return index;
+  }
+
   /// The files behind each one that only re-exports.
   final _behind = <String, Set<String>>{};
 
@@ -92,47 +113,75 @@ final class FileGraph {
   ///
   /// An import has to make the name visible, directly or through exports.
   Map<String, Set<String>> usesOf(FileStructure library) {
-    final path = library.path;
     final uses = <String, Set<String>>{};
     for (final link in library.imports) {
-      bool isUsed(String name) => _declarations[path]!.containsKey(name)
-          ? _qualifiedNames[path]!.contains('${link.prefix}.$name')
-          : _usedNames[path]!.contains(name);
-
+      final names = _through(link, _namesUsed(library.path, link.prefix));
       for (final target in targets(library, [link.uri])) {
-        for (final (declaring, filter) in _visibleThrough(target, link)) {
-          final names = {
-            for (final MapEntry(key: name, value: signs)
-                in (_declarations[declaring] ?? const {}).entries)
-              if (filter.passes(name)) ...signs.where(isUsed),
-          };
-          if (declaring != path && names.isNotEmpty) {
-            (uses[declaring] ??= {}).addAll(names);
-          }
-        }
+        _declaring(target, names).forEach((declaring, found) {
+          if (declaring == library.path) return;
+          final signs = _signs(library.path, link.prefix, declaring, found);
+          (uses[declaring] ??= {}).addAll(signs);
+        });
       }
     }
     return uses;
   }
 
-  /// The files whose declarations [link] to [target] can make visible, each
-  /// with what the combinators on the way let through.
-  Iterable<(String, _Filter)> _visibleThrough(String target, Link link) sync* {
-    final first = (target, _Filter.none.through(link));
-    final seen = {'${first.$1} ${first.$2.key}'};
-    final pending = [first];
+  /// The top-level names, declared anywhere, that the code of [library] uses if
+  /// an import with [prefix] makes them visible.
+  Set<String> _namesUsed(String library, String? prefix) => {
+    for (final name in _usedNames[library] ?? const <String>{}) ...[
+      if (_allDeclared.contains(name) && _isUsed(name, library, prefix)) name,
+      ...?_extensionsWith[name],
+    ],
+  };
+
+  /// Whether [library] uses the top-level [name] of another file. Without a
+  /// prefix, its own declaration would be meant.
+  bool _isUsed(String name, String library, String? prefix) => prefix == null
+      ? _usedNames[library]!.contains(name) &&
+            !_declarations[library]!.containsKey(name)
+      : _qualifiedNames[library]!.contains('$prefix.$name');
+
+  /// What shows that [library] uses [names] of [declaring]. The members of an
+  /// extension are used without a prefix, and top-level names do not hide them.
+  Set<String> _signs(
+    String library,
+    String? prefix,
+    String declaring,
+    Set<String> names,
+  ) => {
+    for (final name in names) ...[
+      if (_isUsed(name, library, prefix)) name,
+      for (final sign in _declarations[declaring]![name]!)
+        if (sign != name && _usedNames[library]!.contains(sign)) sign,
+    ],
+  };
+
+  /// The files that declare one of [names] and are [path] itself or behind its
+  /// exports. Looks for each name in each file only once.
+  Map<String, Set<String>> _declaring(String path, Set<String> names) {
+    final found = <String, Set<String>>{};
+    final seen = <String, Set<String>>{};
+    final pending = [(path, names)];
     while (pending.isNotEmpty) {
-      final (path, filter) = pending.removeLast();
-      yield (path, filter);
-      final file = _files[path]!;
-      for (final export in file.exports) {
-        final next = filter.through(export);
-        for (final target in targets(file, [export.uri])) {
-          if (seen.add('$target ${next.key}')) pending.add((target, next));
-        }
+      final (path, names) = pending.removeLast();
+      final before = seen[path] ??= {};
+      final wanted = names.where(before.add).toSet();
+      if (wanted.isEmpty) continue;
+      final here = wanted.where((_declarations[path] ?? const {}).containsKey);
+      if (here.isNotEmpty) (found[path] ??= {}).addAll(here);
+      for (final (link, target) in _exportsOf(path)) {
+        pending.add((target, _through(link, wanted)));
       }
     }
+    return found;
   }
+
+  List<(Link, String)> _exportsOf(String path) => _exports[path] ??= [
+    for (final link in _files[path]!.exports)
+      for (final target in targets(_files[path]!, [link.uri])) (link, target),
+  ];
 
   /// [path] itself or, if it only re-exports, the files behind it that declare
   /// one of [names]. All of them if [names] is null.
@@ -187,27 +236,12 @@ final class FileGraph {
   }
 }
 
-/// The names that a chain of imports and exports lets through.
-final class _Filter {
-  const _Filter(this.shown, this.hidden);
-
-  static const none = _Filter(null, {});
-
-  /// Null if every name except [hidden] passes. Otherwise [hidden] is empty.
-  final Set<String>? shown;
-  final Set<String> hidden;
-
-  bool passes(String name) => shown?.contains(name) ?? !hidden.contains(name);
-
-  _Filter through(Link link) => link.shown == null && shown == null
-      ? _Filter(null, {...hidden, ...link.hidden})
-      : _Filter({
-          for (final name in link.shown ?? shown!)
-            if (passes(name) && !link.hidden.contains(name)) name,
-        }, const {});
-
-  /// Equal for filters that let the same names through.
-  String get key =>
-      '${shown == null ? 'hide' : 'show'} '
-      '${((shown ?? hidden).toList()..sort()).join(',')}';
-}
+/// Those of [names] that [link] passes on.
+Set<String> _through(Link link, Set<String> names) =>
+    link.shown == null && link.hidden.isEmpty
+    ? names
+    : {
+        for (final name in names)
+          if (link.shown?.contains(name) ?? true)
+            if (!link.hidden.contains(name)) name,
+      };
