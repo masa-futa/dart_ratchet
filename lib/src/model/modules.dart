@@ -1,12 +1,8 @@
 import 'dart:convert';
 
-import 'package:path/path.dart' as p;
-
 import '../version.dart';
+import 'file_graph.dart';
 import 'file_structure.dart';
-
-/// Finds the directory of the package named [name], as seen from [file].
-typedef PackageLookup = String? Function(String name, {required String file});
 
 /// A directory, and how it is connected to the others.
 final class Module {
@@ -62,7 +58,7 @@ final class Module {
   List<FileStructure> files, {
   required PackageLookup findPackage,
 }) {
-  final graph = _Graph(files, findPackage);
+  final graph = FileGraph(files, findPackage);
   final members = <String, List<FileStructure>>{};
   final users = <String, Set<String>>{};
   final dependencies = <String, Set<String>>{};
@@ -93,127 +89,6 @@ final class Module {
         ),
   ]..sort(Module.compare);
   return (modules: modules, reExportOnly: members.length - modules.length);
-}
-
-final class _Graph {
-  _Graph(List<FileStructure> files, this._findPackage)
-    : _files = {for (final file in files) file.path: file} {
-    for (final file in files) {
-      for (final part in targets(file, file.parts)) {
-        if (_files[part]!.isPart) _libraries.putIfAbsent(part, () => file.path);
-      }
-    }
-    for (final file in files) {
-      final library = _libraryOf(file.path);
-      (_declaredNames[library] ??= {}).addAll(file.declaredNames);
-      (_usedNames[library] ??= {}).addAll(file.usedNames);
-    }
-  }
-
-  final PackageLookup _findPackage;
-  final Map<String, FileStructure> _files;
-
-  /// The file that names each part.
-  final _libraries = <String, String>{};
-
-  /// The names that each library declares and uses, including its parts.
-  final _declaredNames = <String, Set<String>>{};
-  final _usedNames = <String, Set<String>>{};
-
-  /// The files behind each one that only re-exports.
-  final _behind = <String, Set<String>>{};
-
-  /// A part belongs to the module of its library, wherever the part is.
-  String moduleOf(String path) => p.posix.dirname(_libraryOf(path));
-
-  String _libraryOf(String path) {
-    final seen = <String>{};
-    var library = path;
-    while (seen.add(library)) {
-      library = _libraries[library] ?? library;
-    }
-    return library;
-  }
-
-  /// The measured files other than [file] that [uris] name.
-  Set<String> targets(FileStructure file, List<String> uris) => {
-    for (final uri in uris)
-      if (_resolve(file.path, uri) case final path?
-          when path != file.path && _files.containsKey(path))
-        path,
-  };
-
-  /// The files that [file] imports or exports, each with the files it depends
-  /// on through it.
-  Map<String, Set<String>> dependenciesOf(FileStructure file) {
-    final dependencies = <String, Set<String>>{};
-    void add(String uri, Set<String>? names) {
-      for (final target in targets(file, [uri])) {
-        (dependencies[target] ??= {}).addAll(_follow(target, names));
-      }
-    }
-
-    final used = _usedNames[_libraryOf(file.path)];
-    for (final uri in file.imports) {
-      add(uri, used);
-    }
-    for (final (:uri, :shown) in file.exports) {
-      add(uri, shown);
-    }
-    return dependencies;
-  }
-
-  /// [path] itself or, if it only re-exports, the files behind it that declare
-  /// one of [names]. All of them if [names] is null.
-  Iterable<String> _follow(String path, Set<String>? names) {
-    if (!_files[path]!.isReExportOnly) return [path];
-    final behind = _behind[path] ??= _filesBehind(path);
-    if (names == null) return behind;
-    return behind.where(
-      (file) => _declaredNames[file]?.any(names.contains) ?? false,
-    );
-  }
-
-  /// The files with declarations that [path] exports, through any number of
-  /// other files.
-  Set<String> _filesBehind(String path) {
-    final seen = {path};
-    final pending = [path];
-    while (pending.isNotEmpty) {
-      final file = _files[pending.removeLast()]!;
-      pending.addAll(
-        targets(file, [for (final e in file.exports) e.uri]).where(seen.add),
-      );
-    }
-    return seen..removeWhere((path) => _files[path]!.isReExportOnly);
-  }
-
-  String? _resolve(String from, String text) {
-    final uri = Uri.tryParse(text);
-    if (uri == null) return null;
-    final List<String> segments;
-    try {
-      segments = uri.pathSegments;
-    } on FormatException {
-      return null;
-    }
-    if (segments.isEmpty || uri.path.startsWith('/')) return null;
-    final directory = switch (uri.scheme) {
-      '' => p.posix.dirname(from),
-      'package' => switch (_findPackage(segments.first, file: from)) {
-        final package? => p.posix.join(package, 'lib'),
-        null => null,
-      },
-      _ => null,
-    };
-    if (directory == null) return null;
-    return p.posix.normalize(
-      p.posix.joinAll([
-        directory,
-        ...segments.skip(uri.scheme == 'package' ? 1 : 0),
-      ]),
-    );
-  }
 }
 
 /// The result of `modules`. doc/json-schema.md describes the JSON.

@@ -26,7 +26,7 @@ A value is a violation when it is over the threshold. [calibration.md](calibrati
 | `type-cast` | Type and null safety | File | Any increase over the reference | warning |
 | `explicit-dynamic` | Type and null safety | File | Any increase over the reference | warning |
 
-Change frequency (number of changes × cyclomatic complexity) does not affect the verdict. The `hotspots` command lists the top files (2.4). Neither do the dependencies between directories, which the `modules` command lists (2.5).
+Change frequency (number of changes × cyclomatic complexity) does not affect the verdict. The `hotspots` command lists the top files (2.4). Neither do the dependencies between directories, which the `modules` command lists (2.5), and files that depend on each other in a circle, which the `cycles` command lists (2.6).
 
 ### 2.1 What counts as a function
 
@@ -92,6 +92,23 @@ LCOM4 connects methods that use the same field and methods that call each other,
 - A ratio without a value is shown as `n/a`, and as `null` in JSON: I if there are neither users nor dependencies, A if there are no types, D if either is missing
 - The order is users × dependencies, then users, both from the highest, then path. The ratios do not affect it, because [a high D rarely pointed at a problem](calibration.md#evaluating-the-dependency-values)
 - **Limits**: names are compared as text, so a user may be counted for an unrelated declaration with the same name. The operators of an extension, and names behind a `show` or `hide` inside a re-export-only file, are not checked. In Dart every class can be implemented, so A is lower than how replaceable the code really is
+- The scope is `paths` and `exclude` from the configuration. Suppression comments have no effect
+- The exit code is 0. It is 2 for errors, such as a configuration or syntax error
+
+### 2.6 Circular dependencies (`cycles`)
+
+`dart_ratchet cycles [--top 10] [--format text|json] [--output file]` lists files that depend on each other in a circle, and the names that connect them. Often one constant or helper is in the wrong file.
+
+- **Dependency**: file A depends on file B if the code of A contains a public name that B declares, and an import of A makes that name visible, directly or through any number of exports. This is stricter than in 2.5
+  - `show` and `hide` are applied, on the import and on each export on the way. Naming something in `show` is not a use, and neither is a doc comment or an export
+  - A member of an extension is visible if the extension is
+  - A name that A declares itself counts only if it is written after the prefix of the import
+  - Every branch of a conditional import counts. Parts belong to their library, and names declared in a generated part count. `package:` URIs are resolved as in 2.5
+- **Cycle**: a largest group of 2 or more files that all reach each other. The order is the number of files from the highest, then the path of the first file
+- **Loop**: one way around inside a cycle. It starts at its first file by path. The shortest loop is listed first, its dependencies are set aside, and this repeats until no loop is left. Of several shortest ones, the one whose list of paths comes first is taken
+- Without the dependencies of its loops, a cycle would be gone, but the loops need not pass through every file, and another choice of loops can be just as valid. They help to read the cycle and do not say what to remove
+- The text shows up to 5 loops for each cycle and 3 names for each step, and how many more there are. JSON has everything
+- **Limits**: names are compared as text, so an unrelated name can connect two files. Using only the operators of an extension, or inherited members without naming the type, does not. [Many cycles are fine as they are](calibration.md#evaluating-circular-dependencies), such as a type and its variants
 - The scope is `paths` and `exclude` from the configuration. Suppression comments have no effect
 - The exit code is 0. It is 2 for errors, such as a configuration or syntax error
 

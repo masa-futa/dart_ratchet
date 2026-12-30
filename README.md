@@ -37,6 +37,7 @@ $ dart_ratchet check       # measure and judge
 $ dart_ratchet baseline    # accept today's violations
 $ dart_ratchet hotspots    # list complex files that change often
 $ dart_ratchet modules     # list directories that many files use and that depend on many
+$ dart_ratchet cycles      # list files that depend on each other in a circle
 ```
 
 ## GitHub Action

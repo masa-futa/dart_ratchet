@@ -7,6 +7,7 @@ import '../render/printable.dart';
 import '../version.dart';
 import 'baseline_command.dart';
 import 'check_command.dart';
+import 'cycles_command.dart';
 import 'hotspots_command.dart';
 import 'modules_command.dart';
 import 'report_command.dart';
@@ -31,6 +32,7 @@ Future<int> runCli(
     ..addCommand(BaselineCommand(out: out, cwd: cwd))
     ..addCommand(HotspotsCommand(out: out, err: err, cwd: cwd))
     ..addCommand(ModulesCommand(out: out, cwd: cwd))
+    ..addCommand(CyclesCommand(out: out, cwd: cwd))
     ..addCommand(ReportCommand(out: out, cwd: cwd));
   try {
     return await runner.run(arguments) ?? ExitCodes.passed;
