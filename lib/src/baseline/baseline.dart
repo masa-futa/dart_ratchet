@@ -89,18 +89,3 @@ int _compareKeys(MeasurementKey a, MeasurementKey b) {
   }
   return 0;
 }
-
-/// [before] から [after] への変化の件数。
-({int loosened, int improved}) compareReferences(
-  Reference before,
-  Reference after,
-) {
-  var loosened = 0;
-  var improved = 0;
-  for (final key in {...before.values.keys, ...after.values.keys}) {
-    final difference = (after[key] ?? 0) - (before[key] ?? 0);
-    if (difference > 0) loosened++;
-    if (difference < 0) improved++;
-  }
-  return (loosened: loosened, improved: improved);
-}

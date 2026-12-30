@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 
 import '../analysis/project_analyzer.dart';
 import '../baseline/baseline.dart';
+import '../baseline/progress.dart';
 import '../baseline/reference.dart';
 import '../config/config.dart';
 import '../evaluate/evaluate.dart';
@@ -70,6 +71,12 @@ final class CheckCommand extends Command<int> {
     final report = Report(
       files: result.files.length,
       excludedFiles: result.excludedFiles,
+      improved: baseline == null
+          ? 0
+          : compareProgress(
+              baseline,
+              currentState(project.root, config, result),
+            ).improved,
       suppressed: result.suppressed,
       metrics: [for (final m in config.metrics) m.info],
       suppressions: result.suppressions,
@@ -81,14 +88,7 @@ final class CheckCommand extends Command<int> {
       measurements: measurements,
     );
     _write(
-      args.option('format') == 'json'
-          ? report.encode()
-          : renderText(
-              report,
-              improved: baseline == null
-                  ? 0
-                  : _countImproved(baseline, config, result, project.root),
-            ),
+      args.option('format') == 'json' ? report.encode() : renderText(report),
     );
     return report.passed ? ExitCodes.passed : ExitCodes.violation;
   }
@@ -150,27 +150,4 @@ List<Measurement> _withBefore(
     for (final m in measurements)
       m.withBefore(before[m.key] ?? (counted.contains(m.metric) ? 0 : null)),
   ];
-}
-
-/// 基準より良くなった件数。今回測ったファイルか、消えたファイルだけを比べる。
-int _countImproved(
-  Reference baseline,
-  Config config,
-  AnalysisResult result,
-  String root,
-) {
-  final enabled = {
-    for (final m in config.metrics)
-      if (m.enabled) m.descriptor.id,
-  };
-  final files = result.files.toSet();
-  final values = {for (final m in result.measurements) m.key: m.value};
-  return baseline.values.entries.where((entry) {
-    final (metric, file, _) = entry.key;
-    if (!enabled.contains(metric)) return false;
-    if (!files.contains(file) && File(p.join(root, file)).existsSync()) {
-      return false;
-    }
-    return (values[entry.key] ?? 0) < entry.value;
-  }).length;
 }

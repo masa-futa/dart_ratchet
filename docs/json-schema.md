@@ -10,6 +10,7 @@
 | `summary.passed` | 合否 |
 | `summary.errors` / `warnings` | `new` と `worsened` の件数。`existing` は含めない |
 | `summary.existing` | 許容した既存の違反の件数 |
+| `summary.improved` | 基準より良くなった件数。1以上なら `dart_ratchet baseline` で基準を更新できる |
 | `summary.files` / `excludedFiles` | 計測したファイル数 / `exclude` で外した数 |
 | `summary.suppressed` | 除外コメントで外した件数 |
 | `metrics[]` | 全指標。無効な指標も `enabled: false` で載せる。登録順 |
@@ -34,4 +35,4 @@
 
 ## symbol
 
-`f` / `C.m` / `C.m=`(setter)/ `C.unary-` / `C.new`・`C.named`(コンストラクタ)/ `extension on T.m`(無名の extension)。それでも重なるときは、出現順に `#2` を付けます。
+`f` / `C.m` / `C.m=`(setter)/ `C.unary-` / `C.new`・`C.named`(コンストラクタ)/ `extension on T.m`・`extension<T> on List<T>.m`(無名の extension)。それでも重なるときは、出現順に `#2` を付けます。重なるのは、型引数まで同じ無名の extension に同じ名前のメンバーがあるときだけです。このときは、片方を消すと別の宣言と照合されることがあります。extension に名前を付けると避けられます。

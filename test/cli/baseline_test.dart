@@ -15,7 +15,7 @@ void main() {
     expect((await p.run(['check'])).code, 1);
     final recorded = await p.run(['baseline']);
     expect(recorded.code, 0);
-    expect(recorded.out, contains('1件を記録しました(追加・緩和 1件、改善・解消 0件)'));
+    expect(recorded.out, contains('1件を記録しました(追加・緩和 1件、改善・解消 0件、対象外になったもの 0件)'));
 
     final same = await p.run(['check']);
     expect(same.code, 0);
@@ -68,8 +68,33 @@ void main() {
     expect((await p.run(['check'])).out, contains('良くなった項目が 2件'));
     expect(
       (await p.run(['baseline'])).out,
-      contains('0件を記録しました(追加・緩和 0件、改善・解消 2件)'),
+      contains('0件を記録しました(追加・緩和 0件、改善・解消 2件、対象外になったもの 0件)'),
     );
+  });
+
+  group('値が下がらずに消えた項目は、改善と数えない', () {
+    for (final (name, path, content) in [
+      ('しきい値', 'quality.yaml', 'metrics: {parameter-count: {threshold: 9}}'),
+      ('無効化', 'quality.yaml', 'metrics: {parameter-count: false}'),
+      ('exclude', 'quality.yaml', 'exclude: [lib/a.dart]'),
+      (
+        '除外コメント',
+        'lib/a.dart',
+        '// quality:ignore parameter-count -- x\nvoid f(int a, int b, int c) {}',
+      ),
+    ]) {
+      test(name, () async {
+        final p = project();
+        p.write('lib/b.dart', '');
+        await p.run(['baseline']);
+        p.write(path, content);
+        expect((await p.run(['check'])).out, isNot(contains('良くなった')));
+        expect(
+          (await p.run(['baseline'])).out,
+          contains('追加・緩和 0件、改善・解消 0件、対象外になったもの 1件'),
+        );
+      });
+    }
   });
 
   test('--no-baseline、無いファイル、壊れたファイル、パス指定', () async {

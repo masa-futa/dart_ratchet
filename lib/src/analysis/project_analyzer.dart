@@ -16,6 +16,7 @@ final class AnalysisResult {
     required this.files,
     required this.excludedFiles,
     required this.suppressed,
+    required this.suppressedKeys,
     required this.suppressions,
     required this.measurements,
   });
@@ -24,6 +25,9 @@ final class AnalysisResult {
   final List<String> files;
   final int excludedFiles;
   final int suppressed;
+
+  /// 除外コメントで値が変わったもの。
+  final Set<MeasurementKey> suppressedKeys;
   final List<Suppression> suppressions;
   final List<Measurement> measurements;
 }
@@ -41,6 +45,7 @@ AnalysisResult analyzeProject({
   final knownMetrics = {for (final m in config.metrics) m.descriptor.id};
   final measurements = <Measurement>[];
   final suppressions = <Suppression>[];
+  final suppressedKeys = <MeasurementKey>{};
   var suppressed = 0;
   final files = <String>[];
   var excluded = 0;
@@ -70,6 +75,7 @@ AnalysisResult analyzeProject({
       for (final m in metric.measure(source, settings.options)) {
         final (rest, count) = applySuppressions(m, lines);
         suppressed += count;
+        if (count > 0) suppressedKeys.add(m.key);
         if (rest != null) measurements.add(rest);
       }
     }
@@ -81,6 +87,7 @@ AnalysisResult analyzeProject({
     files: files,
     excludedFiles: excluded,
     suppressed: suppressed,
+    suppressedKeys: suppressedKeys,
     suppressions: suppressions,
     measurements: measurements..sort(Measurement.compare),
   );

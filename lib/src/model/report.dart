@@ -76,6 +76,7 @@ final class Report {
     required this.files,
     required this.excludedFiles,
     required this.suppressed,
+    required this.improved,
     required this.metrics,
     required this.suppressions,
     required this.findings,
@@ -98,6 +99,7 @@ final class Report {
       files: summary['files']! as int,
       excludedFiles: summary['excludedFiles']! as int,
       suppressed: summary['suppressed']! as int,
+      improved: summary['improved']! as int,
       metrics: [
         for (final m in jsonMaps(json['metrics']))
           MetricInfo(
@@ -143,6 +145,9 @@ final class Report {
   final int files;
   final int excludedFiles;
   final int suppressed;
+
+  /// 基準より良くなった件数。
+  final int improved;
   final List<MetricInfo> metrics;
   final List<Suppression> suppressions;
   final List<Finding> findings;
@@ -168,6 +173,7 @@ final class Report {
       'errors': errors,
       'warnings': warnings,
       'existing': existing,
+      'improved': improved,
       'files': files,
       'excludedFiles': excludedFiles,
       'suppressed': suppressed,

@@ -66,7 +66,8 @@ final class _Collector {
         _addMembers(
           node.body.members,
           node.name?.lexeme ??
-              'extension on ${node.onClause?.extendedType.toSource() ?? '?'}',
+              'extension${node.typeParameters?.toSource() ?? ''}'
+                  ' on ${node.onClause?.extendedType.toSource() ?? '?'}',
         );
       default:
         break;
