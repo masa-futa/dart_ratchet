@@ -30,6 +30,9 @@ Future<int> runCli(
     err.writeln('エラー: ${e.message}');
   } on FileSystemException catch (e) {
     err.writeln('エラー: ${e.path ?? ''}: ${e.message}');
+  } catch (e, stackTrace) {
+    // 想定外の落ち方でも「違反あり」と区別できるようにする。
+    err.writeln('内部エラー: $e\n$stackTrace');
   }
   return ExitCodes.failure;
 }

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:test/test.dart';
 
@@ -45,16 +46,19 @@ void main() {
     );
   });
 
-  test('生成コード、build、隠しディレクトリを読まない', () async {
+  test('生成コード、直下の build、隠しディレクトリを読まない', () async {
     final project = TestProject({
       'lib/a.dart': '',
       'lib/a.g.dart': _bad,
-      'lib/build/b.dart': _bad,
+      'lib/src/build/b.dart': _bad,
       'lib/.x/c.dart': _bad,
+      'pubspec.yaml': '',
+      'build/d.dart': _bad,
     });
-    final result = await project.run(['check']);
-    expect(result.out, contains('計測 1ファイル(対象外 1ファイル)'));
-    expect(result.out, contains('警告 0件'));
+    final result = await project.run(['check', '.']);
+    expect(result.out, contains('計測 2ファイル(対象外 1ファイル)'));
+    expect(result.out, contains('警告 lib/src/build/b.dart:1'));
+    expect(result.out, contains('警告 1件'));
   });
 
   test('設定のある祖先をルートにし、どこから実行しても同じ JSON になる', () async {
@@ -70,6 +74,27 @@ void main() {
     expect(json['schemaVersion'], 1);
     expect(top.out, isNot(contains(project.root.path)));
   });
+
+  test('計測するファイルがなければ合格にしない', () async {
+    final result = await TestProject({'lib/a.txt': ''}).run(['check']);
+    expect(result.code, 2);
+    expect(result.err, contains('計測する Dart ファイルがありません'));
+  });
+
+  test('想定外の落ち方も 2', () async {
+    final deep = 'final x = ${'1+' * 60000}1;';
+    final result = await TestProject({'lib/a.dart': deep}).run(['check']);
+    expect(result.code, 2);
+    expect(result.err, contains('内部エラー'));
+  });
+
+  test('ルートとパスの片方だけがリンクを通っても測れる', () async {
+    final project = TestProject({'real/lib/a.dart': _bad});
+    Link('${project.root.path}/link').createSync('real');
+    final result = await project.run(['check', '--root', 'link', 'real/lib']);
+    expect(result.code, 0);
+    expect(result.out, contains('警告 lib/a.dart:1'));
+  }, testOn: '!windows');
 
   test('--output はファイルに書く', () async {
     final project = TestProject({'lib/a.dart': ''});

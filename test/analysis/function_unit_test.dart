@@ -67,7 +67,6 @@ extension type Id(int value) {
     expect(units.map((u) => u.symbol), ['P.new', 'Q.named', 'Id.new', 'Id.m']);
     expect(units.first.nodes, hasLength(2));
     expect(units.first.hasBody, isTrue);
-    expect(units[1].hasBody, isFalse);
   });
 
   test('関数式を含む変数だけを単位にする', () {
@@ -81,6 +80,32 @@ class C {
 }
 '''),
       ['provider', 'C.f'],
+    );
+  });
+
+  test('抽象と external だけを本体なしとする', () {
+    final units = parse('''
+abstract class C {
+  C(this.x);
+  factory C.to() = D;
+  external C.ext();
+  void a();
+  external void e();
+  void m() {}
+}
+external void f();
+''').functions;
+    expect(
+      {for (final u in units) u.symbol: u.hasBody},
+      {
+        'C.new': true,
+        'C.to': true,
+        'C.ext': false,
+        'C.a': false,
+        'C.e': false,
+        'C.m': true,
+        'f': false,
+      },
     );
   });
 

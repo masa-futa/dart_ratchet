@@ -22,6 +22,7 @@ final class FunctionUnit {
   /// 測る範囲。primary constructor は宣言と本体で2つになる。
   final List<AstNode> nodes;
 
+  /// 抽象と external では false。
   final bool hasBody;
 
   /// 引数。getter と変数では null。
@@ -85,7 +86,7 @@ final class _Collector {
         line: file.lineOf(namePart.typeName),
         startLine: file.startLineOf(node),
         nodes: [namePart, ?body],
-        hasBody: body != null,
+        hasBody: true,
         parameters: namePart.formalParameters,
       );
     }
@@ -110,9 +111,7 @@ final class _Collector {
             name: member.name ?? member.firstTokenAfterCommentAndMetadata,
             body: member.body,
             parameters: member.parameters,
-            hasBody:
-                member.body is! EmptyFunctionBody ||
-                member.initializers.isNotEmpty,
+            hasBody: member.externalKeyword == null,
           );
         case FieldDeclaration():
           _addVariables(member, member.fields, owner: owner);

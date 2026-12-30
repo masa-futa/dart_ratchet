@@ -58,6 +58,9 @@ AnalysisResult analyzeProject({
       measurements.addAll(metric.measure(source, settings.options));
     }
   }
+  if (files == 0) {
+    throw RatchetException('計測する Dart ファイルがありません(対象外 $excluded件)');
+  }
   return AnalysisResult(
     files: files,
     excludedFiles: excluded,
@@ -65,6 +68,13 @@ AnalysisResult analyzeProject({
     suppressions: const [],
     measurements: measurements..sort(Measurement.compare),
   );
+}
+
+String _resolve(String path) {
+  if (FileSystemEntity.typeSync(path) == FileSystemEntityType.notFound) {
+    throw RatchetException('$path がありません');
+  }
+  return File(path).resolveSymbolicLinksSync();
 }
 
 String _read(String absolute, String relative) {
@@ -85,7 +95,9 @@ List<(String absolute, String relative)> _dartFiles(
       found[p.posix.joinAll(p.split(p.relative(absolute, from: root)))] =
           absolute;
 
-  for (final path in paths) {
+  // 片方だけがリンクを通っても、同じファイルとして扱う。
+  root = _resolve(root);
+  for (final path in paths.map(_resolve)) {
     if (path != root && !p.isWithin(root, path)) {
       throw RatchetException('$path はルート($root)の外にあります');
     }
@@ -94,8 +106,6 @@ List<(String absolute, String relative)> _dartFiles(
         add(path);
       case FileSystemEntityType.directory:
         _walk(Directory(path), add);
-      case FileSystemEntityType.notFound:
-        throw RatchetException('$path がありません');
       default:
         throw RatchetException('$path は Dart ファイルでもディレクトリでもありません');
     }
@@ -104,15 +114,16 @@ List<(String absolute, String relative)> _dartFiles(
   return [for (final r in relatives) (found[r]!, r)];
 }
 
-/// 隠しディレクトリ、`build`、リンクの先は読まない。
+/// 隠しディレクトリ、パッケージ直下の `build`、リンクの先は読まない。
 void _walk(Directory directory, void Function(String) add) {
+  final isPackage = File(p.join(directory.path, 'pubspec.yaml')).existsSync();
   for (final entity in directory.listSync(followLinks: false)) {
     final name = p.basename(entity.path);
     if (entity is File && name.endsWith('.dart')) {
       add(entity.path);
     } else if (entity is Directory &&
         !name.startsWith('.') &&
-        name != 'build') {
+        !(isPackage && name == 'build')) {
       _walk(entity, add);
     }
   }

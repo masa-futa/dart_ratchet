@@ -44,27 +44,36 @@ final class Measurement {
 
   Measurement withBefore(int? before) => _copy(before: before);
 
-  /// [lines] の出現を除いた計測値。
+  /// [lines] の出現を除いた計測値。[line] は残った最初の出現になる。
   Measurement withoutOccurrences(Set<int> lines) {
     final rest = [
       for (final line in occurrences)
         if (!lines.contains(line)) line,
     ];
-    return _copy(occurrences: rest, value: rest.length, before: before);
+    return _copy(
+      occurrences: rest,
+      value: rest.length,
+      line: rest.firstOrNull,
+      before: before,
+    );
   }
 
-  Measurement _copy({int? before, List<int>? occurrences, int? value}) =>
-      Measurement(
-        metric: metric,
-        file: file,
-        symbol: symbol,
-        line: line,
-        startLine: startLine,
-        value: value ?? this.value,
-        before: before,
-        occurrences: occurrences ?? this.occurrences,
-        details: details,
-      );
+  Measurement _copy({
+    int? before,
+    List<int>? occurrences,
+    int? value,
+    int? line,
+  }) => Measurement(
+    metric: metric,
+    file: file,
+    symbol: symbol,
+    line: line ?? this.line,
+    startLine: line ?? startLine,
+    value: value ?? this.value,
+    before: before,
+    occurrences: occurrences ?? this.occurrences,
+    details: details,
+  );
 
   /// 出力の並び。file、line、symbol、metric の順。
   static int compare(Measurement a, Measurement b) {
