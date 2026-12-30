@@ -35,6 +35,7 @@ Report _report(List<Finding> findings) => Report(
   files: 1,
   excludedFiles: 0,
   suppressed: 0,
+  improved: 0,
   metrics: const [
     MetricInfo(
       id: 'x',

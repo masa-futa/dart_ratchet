@@ -9,6 +9,7 @@
     "errors": 1,
     "warnings": 1,
     "existing": 1,
+    "improved": 0,
     "files": 3,
     "excludedFiles": 1,
     "suppressed": 1
