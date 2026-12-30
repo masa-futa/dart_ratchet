@@ -35,6 +35,10 @@ class C {
     );
   });
 
+  test('文章の中で触れただけなら反応しない', () {
+    expect(comments('// 詳しくは quality:ignore の説明を見る\nvar a;'), isEmpty);
+  });
+
   test('CRLF でも理由に改行を含めない', () {
     final found = comments('// quality:ignore lcom4 -- 理由\r\nvar a;\r\n');
     expect(found.single.suppression.reason, '理由');
@@ -49,6 +53,9 @@ class C {
     '// quality:ignore -- 理由',
     '// quality:ignore_for_file lcom4 -- 理由',
     '// quality:ignore lcom5 -- 理由',
+    '// quality: ignore lcom4 -- 理由',
+    '/* quality:ignore lcom4 -- 理由 */',
+    '// メモ // quality:ignore lcom4 -- 理由',
   ]) {
     test('断る: $comment', () {
       expect(

@@ -35,7 +35,7 @@ final class Project {
 
   /// 設定の `paths`、なければある方の `lib` と `bin`。
   List<String> defaultPaths() {
-    if (config.paths case final paths? when paths.isNotEmpty) {
+    if (config.paths case final paths?) {
       return [for (final path in paths) p.normalize(p.join(root, path))];
     }
     final found = [
