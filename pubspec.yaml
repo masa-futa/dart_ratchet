@@ -1,6 +1,6 @@
 name: dart_ratchet
-description: Fails CI only when Dart or Flutter code gets worse. Tracks complexity, nesting and size per function, accepts old problems, and complements dart analyze.
-version: 0.1.1
+description: Fails CI only when Dart or Flutter code gets worse, complementing dart analyze. Tracks complexity, nesting and size. Also shows hotspots, coupling and circular dependencies.
+version: 0.2.0
 repository: https://github.com/masa-futa/dart_ratchet
 topics: [cli, code-quality, metrics, static-analysis]
 screenshots:

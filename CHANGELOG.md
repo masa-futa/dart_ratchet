@@ -1,7 +1,8 @@
-## Unreleased
+## 0.2.0
 
 - `modules` lists the directories that many files use and that depend on many files, with their instability, abstractness and distance from the main sequence. It does not affect the verdict
 - `cycles` lists files that depend on each other in a circle, and the names that connect them. It does not affect the verdict either
+- Fixes `check`, `baseline` and `hotspots` stopping with an error when a `pubspec.yaml` is not valid UTF-8. The code is then read with the latest grammar, as with any other broken `pubspec.yaml`
 
 ## 0.1.1
 

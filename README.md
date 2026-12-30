@@ -40,6 +40,30 @@ $ dart_ratchet modules     # list directories that many files use and that depen
 $ dart_ratchet cycles      # list files that depend on each other in a circle
 ```
 
+### Find what to fix first
+
+`hotspots`, `modules` and `cycles` only show information. They never affect the verdict.
+
+| Command | Question it answers |
+| --- | --- |
+| `hotspots` | Which complex files do we keep changing? |
+| `modules` | Which directories do many files use, and also depend on many files? Also shows instability, abstractness and distance from the main sequence |
+| `cycles` | Which files depend on each other in a circle, and because of which names? |
+
+`cycles` shows the way around, so you can see what to move. Here `packageName` is in the wrong file:
+
+```console
+$ dart_ratchet cycles
+1. 2 files, 1 loop
+   lib/src/command_runner.dart uses UpdateCommand
+   → lib/src/commands/update.dart uses packageName
+   → lib/src/command_runner.dart
+
+Measured 2 files (0 excluded) / 1 cycle
+```
+
+[Getting started](doc/getting-started.md#5-decide-what-to-fix-first) explains how to read them.
+
 ## GitHub Action
 
 ```yaml
@@ -67,7 +91,7 @@ jobs:
       - run: |
           rm -f tests.json
           dart test --file-reporter=json:tests.json || true
-      - uses: masa-futa/dart_ratchet@v0.1.1
+      - uses: masa-futa/dart_ratchet@v0.2.0
         with:
           analyze: analyze.json
           tests: tests.json

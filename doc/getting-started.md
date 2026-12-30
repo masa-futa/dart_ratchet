@@ -44,7 +44,7 @@ jobs:
         working-directory: ${{ matrix.package }}
     # runs-on and the other steps are the same as in the README
     steps:
-      - uses: masa-futa/dart_ratchet@v0.1.1
+      - uses: masa-futa/dart_ratchet@v0.2.0
         with:
           working-directory: ${{ matrix.package }}
           analyze: analyze.json
