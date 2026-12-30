@@ -3,20 +3,18 @@ import 'dart:io';
 import 'package:args/command_runner.dart';
 import 'package:path/path.dart' as p;
 
-import '../analysis/metrics/registry.dart';
 import '../analysis/project_analyzer.dart';
-import '../config/config.dart';
 import '../evaluate/evaluate.dart';
-import '../model/failure.dart';
 import '../model/report.dart';
 import '../render/text.dart';
-import 'root.dart';
+import 'project_options.dart';
 import 'runner.dart';
 
 final class CheckCommand extends Command<int> {
   CheckCommand({required this.out, required this.cwd}) {
+    addProjectOptions(argParser);
+    addMetricOptions(argParser);
     argParser
-      ..addOption('root', help: '相対パスの起点。省くと設定ファイルのある祖先を使う。')
       ..addOption(
         'format',
         allowed: ['text', 'json'],
@@ -44,13 +42,13 @@ final class CheckCommand extends Command<int> {
   @override
   int run() {
     final args = argResults!;
-    final root = resolveRoot(cwd: cwd, explicit: args.option('root'));
-    final config = Config.recommended([
-      for (final metric in allMetrics) metric.descriptor,
-    ]);
+    final project = Project.load(args, cwd: cwd);
+    final config = selectMetrics(project.config, args);
     final result = analyzeProject(
-      root: root,
-      paths: _paths(args.rest, root),
+      root: project.root,
+      paths: args.rest.isEmpty
+          ? project.defaultPaths()
+          : [for (final path in args.rest) p.normalize(p.join(cwd, path))],
       config: config,
     );
     final report = Report(
@@ -71,19 +69,5 @@ final class CheckCommand extends Command<int> {
       out.write(text);
     }
     return report.passed ? ExitCodes.passed : ExitCodes.violation;
-  }
-
-  List<String> _paths(List<String> rest, String root) {
-    if (rest.isNotEmpty) {
-      return [for (final path in rest) p.normalize(p.join(cwd, path))];
-    }
-    final defaults = [
-      for (final name in ['lib', 'bin'])
-        if (Directory(p.join(root, name)).existsSync()) p.join(root, name),
-    ];
-    if (defaults.isEmpty) {
-      throw const RatchetException('lib と bin がありません。計測するパスを指定してください');
-    }
-    return defaults;
   }
 }

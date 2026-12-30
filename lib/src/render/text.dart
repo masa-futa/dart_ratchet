@@ -34,7 +34,8 @@ String renderText(Report report) {
     ..writeln(
       '計測 ${report.files}ファイル(対象外 ${report.excludedFiles}ファイル)/ '
       '無効な指標: ${disabled.isEmpty ? 'なし' : disabled.join(', ')} / '
-      '除外コメント: ${report.suppressions.length}件',
+      '除外コメント: ${report.suppressions.length}件'
+      '(外した計測 ${report.suppressed}件)',
     );
   return buffer.toString();
 }
