@@ -64,6 +64,23 @@ Measured 2 files (0 excluded) / 1 cycle
 
 [Getting started](doc/getting-started.md#5-decide-what-to-fix-first) explains how to read them.
 
+### Checks you can turn on
+
+These are off by default, because how useful they are depends on the project. Turn on the ones you want in `quality.yaml`:
+
+```yaml
+metrics:
+  circular-dependency: true
+  ignore-comment: true
+```
+
+| Metric | Warns when | Worth a look in our samples |
+| --- | --- | --- |
+| `circular-dependency` | A change makes files depend on each other in a circle, or makes such a circle larger | 71% |
+| `ignore-comment` | A file silences more diagnostics with `// ignore:` or `// ignore_for_file:` | 40% |
+
+A third one, `lcom4`, looks for classes that could be split, but most of its warnings miss the mark. [How we measured](doc/calibration.md) explains the numbers, and [Getting started](doc/getting-started.md) what each check compares with.
+
 ## GitHub Action
 
 ```yaml
@@ -91,7 +108,7 @@ jobs:
       - run: |
           rm -f tests.json
           dart test --file-reporter=json:tests.json || true
-      - uses: masa-futa/dart_ratchet@v0.2.0
+      - uses: masa-futa/dart_ratchet@v0.3.0
         with:
           analyze: analyze.json
           tests: tests.json
