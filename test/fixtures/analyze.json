@@ -1,0 +1,119 @@
+{
+  "version": 1,
+  "diagnostics": [
+    {
+      "code": "return_of_invalid_type",
+      "severity": "ERROR",
+      "type": "COMPILE_TIME_ERROR",
+      "location": {
+        "file": "{root}/lib/a.dart",
+        "range": {
+          "start": {
+            "offset": 29,
+            "line": 2,
+            "column": 12
+          },
+          "end": {
+            "offset": 32,
+            "line": 2,
+            "column": 15
+          }
+        }
+      },
+      "problemMessage": "A value of type 'String' can't be returned from the function 'f' because it has a return type of 'int'.",
+      "documentation": "https://dart.dev/diagnostics/return_of_invalid_type"
+    },
+    {
+      "code": "invalid_assignment",
+      "severity": "ERROR",
+      "type": "COMPILE_TIME_ERROR",
+      "location": {
+        "file": "{root}/test/broken_test.dart",
+        "range": {
+          "start": {
+            "offset": 22,
+            "line": 1,
+            "column": 23
+          },
+          "end": {
+            "offset": 25,
+            "line": 1,
+            "column": 26
+          }
+        }
+      },
+      "problemMessage": "A value of type 'String' can't be assigned to a variable of type 'int'.",
+      "correctionMessage": "Try changing the type of the variable, or casting the right-hand type to 'int'.",
+      "documentation": "https://dart.dev/diagnostics/invalid_assignment"
+    },
+    {
+      "code": "unused_import",
+      "severity": "WARNING",
+      "type": "STATIC_WARNING",
+      "location": {
+        "file": "{root}/lib/a.dart",
+        "range": {
+          "start": {
+            "offset": 7,
+            "line": 1,
+            "column": 8
+          },
+          "end": {
+            "offset": 16,
+            "line": 1,
+            "column": 17
+          }
+        }
+      },
+      "problemMessage": "Unused import: 'dart:io'.",
+      "correctionMessage": "Try removing the import directive.",
+      "documentation": "https://dart.dev/diagnostics/unused_import"
+    },
+    {
+      "code": "dead_code",
+      "severity": "WARNING",
+      "type": "STATIC_WARNING",
+      "location": {
+        "file": "{root}/lib/a.dart",
+        "range": {
+          "start": {
+            "offset": 65,
+            "line": 4,
+            "column": 21
+          },
+          "end": {
+            "offset": 76,
+            "line": 4,
+            "column": 32
+          }
+        }
+      },
+      "problemMessage": "Dead code.",
+      "correctionMessage": "Try removing the code, or fixing the code before it so that it can be reached.",
+      "documentation": "https://dart.dev/diagnostics/dead_code"
+    },
+    {
+      "code": "unused_local_variable",
+      "severity": "WARNING",
+      "type": "STATIC_WARNING",
+      "location": {
+        "file": "{root}/test/broken_test.dart",
+        "range": {
+          "start": {
+            "offset": 18,
+            "line": 1,
+            "column": 19
+          },
+          "end": {
+            "offset": 19,
+            "line": 1,
+            "column": 20
+          }
+        }
+      },
+      "problemMessage": "The value of the local variable 'x' isn't used.",
+      "correctionMessage": "Try removing the variable or using it.",
+      "documentation": "https://dart.dev/diagnostics/unused_local_variable"
+    }
+  ]
+}
