@@ -1,0 +1,130 @@
+import 'dart:io';
+
+import 'package:glob/glob.dart';
+import 'package:path/path.dart' as p;
+
+import '../config/config.dart';
+import '../model/failure.dart';
+import '../model/measurement.dart';
+import '../model/report.dart';
+import 'metrics/registry.dart';
+import 'parser.dart';
+
+final class AnalysisResult {
+  const AnalysisResult({
+    required this.files,
+    required this.excludedFiles,
+    required this.suppressed,
+    required this.suppressions,
+    required this.measurements,
+  });
+
+  final int files;
+  final int excludedFiles;
+  final int suppressed;
+  final List<Suppression> suppressions;
+  final List<Measurement> measurements;
+}
+
+/// [paths] の Dart ファイルを測る。[root] と [paths] は絶対パス。
+AnalysisResult analyzeProject({
+  required String root,
+  required List<String> paths,
+  required Config config,
+}) {
+  final excludes = [
+    for (final pattern in config.exclude) Glob(pattern, context: p.posix),
+  ];
+  final versions = LanguageVersions();
+  final measurements = <Measurement>[];
+  var files = 0;
+  var excluded = 0;
+  for (final (absolute, relative) in _dartFiles(root, paths)) {
+    if (excludes.any((glob) => glob.matches(relative))) {
+      excluded++;
+      continue;
+    }
+    files++;
+    final source = parseSource(
+      path: relative,
+      content: _read(absolute, relative),
+      languageVersion: versions.forDirectory(p.dirname(absolute)),
+    );
+    for (final metric in allMetrics) {
+      final settings = config.metrics.firstWhere(
+        (m) => m.descriptor.id == metric.descriptor.id,
+      );
+      if (!settings.enabled) continue;
+      measurements.addAll(metric.measure(source, settings.options));
+    }
+  }
+  if (files == 0) {
+    throw RatchetException('計測する Dart ファイルがありません(対象外 $excluded件)');
+  }
+  return AnalysisResult(
+    files: files,
+    excludedFiles: excluded,
+    suppressed: 0,
+    suppressions: const [],
+    measurements: measurements..sort(Measurement.compare),
+  );
+}
+
+String _resolve(String path) {
+  if (FileSystemEntity.typeSync(path) == FileSystemEntityType.notFound) {
+    throw RatchetException('$path がありません');
+  }
+  return File(path).resolveSymbolicLinksSync();
+}
+
+String _read(String absolute, String relative) {
+  try {
+    return File(absolute).readAsStringSync();
+  } on FileSystemException catch (e) {
+    throw RatchetException('$relative: 読めません(${e.message})');
+  }
+}
+
+/// 重なりを除いた Dart ファイルを、相対パスの順で返す。
+List<(String absolute, String relative)> _dartFiles(
+  String root,
+  List<String> paths,
+) {
+  final found = <String, String>{};
+  void add(String absolute) =>
+      found[p.posix.joinAll(p.split(p.relative(absolute, from: root)))] =
+          absolute;
+
+  // 片方だけがリンクを通っても、同じファイルとして扱う。
+  root = _resolve(root);
+  for (final path in paths.map(_resolve)) {
+    if (path != root && !p.isWithin(root, path)) {
+      throw RatchetException('$path はルート($root)の外にあります');
+    }
+    switch (FileSystemEntity.typeSync(path)) {
+      case FileSystemEntityType.file when path.endsWith('.dart'):
+        add(path);
+      case FileSystemEntityType.directory:
+        _walk(Directory(path), add);
+      default:
+        throw RatchetException('$path は Dart ファイルでもディレクトリでもありません');
+    }
+  }
+  final relatives = found.keys.toList()..sort();
+  return [for (final r in relatives) (found[r]!, r)];
+}
+
+/// 隠しディレクトリ、パッケージ直下の `build`、リンクの先は読まない。
+void _walk(Directory directory, void Function(String) add) {
+  final isPackage = File(p.join(directory.path, 'pubspec.yaml')).existsSync();
+  for (final entity in directory.listSync(followLinks: false)) {
+    final name = p.basename(entity.path);
+    if (entity is File && name.endsWith('.dart')) {
+      add(entity.path);
+    } else if (entity is Directory &&
+        !name.startsWith('.') &&
+        !(isPackage && name == 'build')) {
+      _walk(entity, add);
+    }
+  }
+}
