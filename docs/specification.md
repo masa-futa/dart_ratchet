@@ -1,78 +1,78 @@
-# 仕様
+# Specification
 
-この文書が要件の正本です。変えるときは PR で変えます。
+This document is the source of truth for the requirements. Change it through a pull request.
 
-## 1. 目的
+## 1. Goals
 
-- ローカル、CI、AI エージェントのどこから実行しても同じ判定になる
-- 既存の違反は許容し、新しい悪化だけを失敗にできる
-- プロジェクトごとに、指標の無効化としきい値の変更ができる
-- PR を開いた人が、何を直せばよいかをコメントだけで判断できる
+- The verdict is the same whether you run the tool locally, in CI or from an AI agent
+- Existing violations can be accepted, so that only new regressions fail
+- Each project can disable metrics and change thresholds
+- The comment alone tells whoever opened the PR what to fix
 
-**やらないこと**: エディタ上の警告、外部からの指標の追加、Swift / Kotlin、重複コード、不要コード、ミューテーションテスト、AI によるレビュー文の生成。
+**Out of scope**: warnings in the editor, metrics added from outside, Swift / Kotlin, duplicate code, unused code, mutation testing, AI-written review text.
 
-## 2. 指標
+## 2. Metrics
 
-しきい値は「この値を超えたら違反」です。値の根拠は [calibration.md](calibration.md)。
+A value is a violation when it is over the threshold. [calibration.md](calibration.md) explains how the thresholds were chosen.
 
-| id | 観点 | 単位 | しきい値 | severity |
+| id | Aspect | Unit | Threshold | severity |
 | --- | --- | --- | --- | --- |
-| `cyclomatic-complexity` | 複雑さ | 関数 | 15 | error |
-| `max-nesting` | 複雑さ | 関数 | 4 | error |
-| `function-lines` | 大きさ | 関数 | 50 | warning |
-| `parameter-count` | 大きさ | 関数 | 5 | warning |
-| `lcom4`(既定で無効) | 凝集度 | クラス | 1 | warning |
-| `null-assertion` | 型・null 安全性 | ファイル | 前回より増加 | warning |
-| `type-cast` | 型・null 安全性 | ファイル | 前回より増加 | warning |
-| `explicit-dynamic` | 型・null 安全性 | ファイル | 前回より増加 | warning |
+| `cyclomatic-complexity` | Complexity | Function | 15 | error |
+| `max-nesting` | Complexity | Function | 4 | error |
+| `function-lines` | Size | Function | 50 | warning |
+| `parameter-count` | Size | Function | 5 | warning |
+| `lcom4` (disabled by default) | Cohesion | Class | 1 | warning |
+| `null-assertion` | Type and null safety | File | Any increase over the reference | warning |
+| `type-cast` | Type and null safety | File | Any increase over the reference | warning |
+| `explicit-dynamic` | Type and null safety | File | Any increase over the reference | warning |
 
-変更頻度(変更回数 × 循環的複雑度)は判定に使わず、`hotspots` コマンドで上位を表示します(2.4)。
+Change frequency (number of changes × cyclomatic complexity) does not affect the verdict. The `hotspots` command lists the top files (2.4).
 
-### 2.1 関数の単位
+### 2.1 What counts as a function
 
-- トップレベル関数、メソッド、getter、setter、演算子、コンストラクタを1単位とする
-- primary constructor は、宣言と本体(`this { }`)で1単位とする
-- 抽象と external の宣言は引数の数だけを測る
-- ローカル関数とクロージャは、それを含む単位に合算する
-- 関数式を含むトップレベル変数とフィールドの初期化子も、変数名で1単位とする(Riverpod の provider など)。引数の数は測らない。`final a = …, b = …;` のようにまとめた宣言は、名前から後ろだけを測る
+- Each top-level function, method, getter, setter, operator and constructor is one unit
+- A primary constructor is one unit made of its declaration and its body (`this { }`)
+- For abstract and external declarations, only the parameter count is measured
+- Local functions and closures count toward the unit that contains them
+- The initializer of a top-level variable or field is also one unit, named after the variable, if it contains a function expression (a Riverpod provider, for example). Its parameter count is not measured. In a combined declaration such as `final a = …, b = …;`, only the part from each name onward is measured
 
-### 2.2 数え方
+### 2.2 How values are counted
 
-- **循環的複雑度**: 1 に次の数を足す。`if`(collection if を含む)、`for`(collection for を含む)、`while`、`do`、`catch`(`on` だけの節を含む)、`default` と型も `when` もない `_` 以外の `case`(switch 式を含む)、`?:`、`&&`、`||`、`??`、`??=`。`?.`、`when`、パターンの `||` と `&&` は数えない(`when` の条件の中の `&&` などは数える)。同じ本体を共有する連続した `case` も1つずつ数える
-- **ネストの深さ**: `if`、`for`、`while`、`do`、`switch`、`try` の入れ子の最大。collection if / for と switch 式も数える。`else if` は深くしない(collection でも同じ)。クロージャは深くしないが、外側の深さは引き継ぐ
-- **関数の行数**: 宣言のうちトークンのある行の数。空行、コメントだけの行、ドキュメントコメント、アノテーションは数えない。複数行の文字列は占める行をすべて数える
-- **引数の数**: 位置引数と名前付き引数の合計
-- **`!`**: 後置の `!` と null-assert パターン。**`as`**: 式と cast パターン(import の `as` は除く)。**`dynamic`**: 明示的に書いた型
-- 複雑度とネストでは、アノテーションの中を数えない
+- **Cyclomatic complexity**: start at 1 and add one for each `if` (including collection if), `for` (including collection for), `while`, `do`, `catch` (including clauses with only `on`), `case` (including those in switch expressions), `?:`, `&&`, `||`, `??` and `??=`. `default`, and a `_` case with neither a type nor a `when`, do not count. `?.`, `when`, and `||` and `&&` in patterns do not count either, but operators such as `&&` inside a `when` condition do. Consecutive `case`s that share a body count one each
+- **Nesting depth**: the deepest nesting of `if`, `for`, `while`, `do`, `switch` and `try`. Collection if / for and switch expressions also count. `else if` does not add a level, in collections either. A closure does not add a level, but it keeps the depth of the code around it
+- **Function length**: the number of lines in the declaration that contain a token. Blank lines, comment-only lines, doc comments and annotations do not count. A multi-line string counts every line it spans
+- **Parameter count**: positional and named parameters together
+- **`!`**: the postfix `!` and null-assert patterns. **`as`**: cast expressions and cast patterns, but not `as` in imports. **`dynamic`**: the type where it is written explicitly
+- Complexity and nesting ignore everything inside annotations
 
 ### 2.3 LCOM4
 
-同じフィールドを使うメソッドと、互いに呼び合うメソッドをつなぎ、分かれた塊の数を数えます。
+LCOM4 connects methods that use the same field and methods that call each other, then counts the separate groups that remain.
 
-- class と mixin が対象。コンストラクタ、static メソッド、抽象メソッドは数えない
-- フィールドは、static でないものと、primary constructor の `final` か `var` の付いた引数
-- `x` と `this.x` の形だけを自分のメンバーの使用とみなす。引数やローカル変数に隠れた `x`、`other.x`、`super.x` は含めない。`this[i]` や `this + a` のような演算子の呼び出しも、呼び合いとみなさない
-- 名前が同じ getter と setter、フィールドとその setter は1つとみなす
-- フィールドと、getter と setter 以外のメソッドの両方を含む塊だけを数える。定数を返す getter、フィールドを読むだけの getter、フィールドを使わないメソッドは、分ける相手にならないため
-- `StatelessWidget` の継承、データクラス、フィールドのないクラス、生成コードは対象外
-- データクラス: インスタンスメソッドが `==`、`hashCode`、`toString`、`copyWith`、`toJson`、`props` だけのクラス。これらはほかのクラスでも数えない
-- 構文解析だけでは継承元のフィールドが見えない。`shared-fields` に書いた名前(`state` など)はフィールドとして扱う
+- Classes and mixins are measured. Constructors, static methods and abstract methods are not counted
+- Fields are the non-static fields, plus primary constructor parameters marked `final` or `var`
+- Only the forms `x` and `this.x` count as using the class's own member. An `x` hidden by a parameter or local variable, `other.x` and `super.x` do not. Operator calls such as `this[i]` and `this + a` do not count as calls between methods either
+- A getter and setter with the same name count as one member, as do a field and its setter
+- Only groups that contain both a field and a method other than a getter or setter are counted, because a getter that returns a constant, a getter that only reads a field, and a method that uses no fields are not things you could split out
+- Subclasses of `StatelessWidget`, data classes, classes without fields, and generated code are excluded
+- A data class is a class with no instance methods other than `==`, `hashCode`, `toString`, `copyWith`, `toJson` and `props`. These methods are not counted in other classes either
+- Parsing alone cannot see inherited fields. Names listed in `shared-fields` (such as `state`) are treated as fields
 
-### 2.4 変更頻度(`hotspots`)
+### 2.4 Change frequency (`hotspots`)
 
-`dart_ratchet hotspots [--top 10] [--since YYYY-MM-DD] [--format text|json] [--output file]` が、得点の高いファイルから順に表示します。
+`dart_ratchet hotspots [--top 10] [--since YYYY-MM-DD] [--format text|json] [--output file]` lists files from the highest score down.
 
-- 得点 = 変更回数 × ファイル内の循環的複雑度の合計。同点はパスの順
-- 変更回数は、今のブランチの履歴でファイルに触れた、マージ以外のコミットの数。名前を変える前の履歴は含めない
-- `--since` は、コミットした日時がその日の UTC 0時以降のものだけを数える。1970年から2099年まで
-- 範囲は設定の `paths` と `exclude`。`cyclomatic-complexity` が無効でも測り、除外コメントは効かせない
-- 今ないファイル、期間内にコミットのないファイル、複雑度を測る関数のないファイルは表示しない
-- Git の記録に同じ名前のないファイル(未追跡、濁点の表し方や大文字と小文字の違い)は、標準エラーで知らせる
-- Git 2.37 以上が要る
-- 浅い clone では、履歴の一部しか見ていないことを標準エラーに出す
-- 終了コードは 0。Git のリポジトリでない、コミットがない、設定や構文の誤りなどは 2
+- Score = number of changes × total cyclomatic complexity of the file. Ties are ordered by path
+- The number of changes is the number of non-merge commits in the current branch's history that touched the file. History from before a rename is not included
+- `--since` counts only commits whose commit date is at or after 00:00 UTC on that day. It accepts 1970 through 2099
+- The scope is `paths` and `exclude` from the configuration. Complexity is measured even if `cyclomatic-complexity` is disabled, and suppression comments have no effect
+- Files that no longer exist, files with no commits in the period, and files with no function to measure complexity on are not listed
+- Files whose exact name is not in Git's records are reported on stderr. They may be untracked, or differ in letter case or in how accented characters are encoded
+- Git 2.37 or later is required
+- In a shallow clone, a note on stderr says that only part of the history was read
+- The exit code is 0. It is 2 for errors such as a directory that is not a Git repository, a repository with no commits, or a configuration or syntax error
 
-## 3. 設定(`quality.yaml`)
+## 3. Configuration (`quality.yaml`)
 
 ```yaml
 extends: recommended
@@ -91,61 +91,61 @@ metrics:
     shared-fields: [state]
 ```
 
-- 最初のコードより前のコメントに、`GENERATED` と、`DO NOT MODIFY` か `DO NOT EDIT` が同じ行か隣の行にあるファイル(大文字と小文字は区別しない。`///` では同じ行だけ)は、`exclude` と同じ扱いにする
-- 隠しディレクトリ、`pubspec.yaml` と同じ階層の `build`、ディレクトリの中のリンクは読まない。計測するファイルが1つもなければ終了コード 2
-- ファイルがなければ `recommended` を使う。`exclude` はプリセットに追加し、`paths` と指標ごとの設定は書いた値で置き換える。`exclude` はルートからの相対パスに対する glob で、ディレクトリは `lib/x/**` と書く
-- `paths` を省くと、ある方の `lib` と `bin` を測る。`check` にパスを渡せば、そちらを優先する
-- 指標には `true`、`false`、または設定を書く。`true` か設定を書いた指標は、既定で無効でも測る
-- 知らないキー、知らない指標、型の違いは設定エラー(終了コード 2)
-- 一時的な切り替えは `--only` と `--disable`。同時には使えない。`--only` は設定で無効にした指標も有効にする
-- コード内の除外は `// quality:ignore lcom4 -- 理由`。行の後ろに書けばその行に、単独の行に書けば次のコードの行に効く。宣言単位の指標は、アノテーションから名前までの行のどれかが対象なら外す。複数はカンマで区切る。ファイル単位の指標では、その行の出現だけを数えない。理由がない、知らない指標、`quality: ignore` や `/* */` などの書き損じはエラー(終了コード 2)
+- A file is treated as if it matched `exclude` when a comment before the first code contains `GENERATED` and either `DO NOT MODIFY` or `DO NOT EDIT`, on the same line or on adjacent lines. Case is ignored. In `///` comments they must be on the same line
+- Hidden directories, a `build` directory next to a `pubspec.yaml`, and links inside directories are not read. If there is no file to measure, the exit code is 2
+- Without a configuration file, `recommended` is used. `exclude` adds to the preset, while `paths` and the settings of each metric replace the preset's values with the ones you write. `exclude` takes globs matched against paths relative to the root; write a directory as `lib/x/**`
+- If `paths` is omitted, `lib` and `bin` are measured, whichever exist. Paths passed to `check` take precedence
+- A metric takes `true`, `false` or its settings. A metric set to `true` or given settings is measured even if it is disabled by default
+- Unknown keys, unknown metrics and wrong types are configuration errors (exit code 2)
+- For a one-off change, use `--only` or `--disable`. They cannot be combined. `--only` also enables metrics that the configuration disables
+- To suppress a violation in code, write `// quality:ignore lcom4 -- reason`. At the end of a line it applies to that line; on a line of its own it applies to the next line of code. A per-declaration metric is suppressed if any line from the declaration's annotations to its name is targeted. Separate several metrics with commas. For a per-file metric, only the occurrences on that line are left out of the count. A missing reason, an unknown metric, or a malformed comment such as `quality: ignore` or `/* */` is an error (exit code 2)
 
-## 4. 判定
+## 4. Verdict
 
-- 違反 = 値がしきい値を超えるもの。`null-assertion` などは基準より増えたもの
-- 照合のキーは行番号を使わず、指標・ファイル・宣言の名前。ファイルはルートからの相対パス
-- ルートは `--root`、`quality.yaml` かベースラインのある最も近い祖先、実行した場所の順で決める
-- 基準は、ベースラインのファイルがあればそれ、なければ `--base-report`。どちらもなければ、しきい値だけで判定する
-- ベースラインは `quality_baseline.json`。`dart_ratchet baseline` が、設定の範囲と指標の全体を測って書き直す。しきい値を持つ指標は違反だけを、増加を見る指標は1件以上の全部を記録する。緩めたことは PR の差分で分かる。書き直すときに「追加・緩和」「改善・解消」「対象外になったもの」(しきい値、設定、除外コメントで消えたもの)の件数を分けて表示する
-- 基準より良くなった項目があれば(除外コメントなどで消えたものは含めない)、件数と更新の方法を表示する。失敗にはしない
-- 状態は次のとおり。`existing` は失敗にしない(b は基準値、v は今回の値)
-  - しきい値を持つ指標(v がしきい値を超えたときだけ): b がないか、しきい値以下なら `new`。v > b なら `worsened`。それ以外は `existing`
-  - 増加を見る指標: 基準がなければ判定しない。b がなければ 0 とみなし、v > b のとき、b が 0 なら `new`、それ以外は `worsened`
-  - 基準を作ったときに無効だった指標は「基準がない」とみなす
-- `--base-report` は、ベースラインがあるときは「変更前」の表示だけに使い、合否を変えない
-- severity が error の `new` か `worsened` が1件でもあれば不合格
-- `check --allow-empty` は、ないパスを飛ばし、計測するファイルがなくても続ける。分岐元の計測に使う
-- 終了コードは、0 が合格、1 が違反あり、2 が設定や実行のエラー
+- A violation is a value over the threshold. For `null-assertion` and the other metrics that track increases, it is a value higher than the reference
+- Values are matched by metric, file and declaration name, never by line number. Files are paths relative to the root
+- The root is the first of these that applies: `--root`, the nearest ancestor that contains `quality.yaml` or a baseline, the directory where the command runs
+- The reference is the baseline file if there is one, otherwise `--base-report`. With neither, only the thresholds decide
+- The baseline is `quality_baseline.json`. `dart_ratchet baseline` measures everything the configuration covers, with every metric it enables, and rewrites the file. Metrics with a threshold record only violations; metrics that track increases record every value of 1 or more. The PR diff shows when something was loosened. When rewriting, the command prints separate counts for entries that were added or loosened, improved or resolved, and excluded (gone because of a threshold, the configuration or a suppression comment)
+- If any entries are better than the reference, their number and how to update are shown. Entries that disappeared because of a suppression comment or similar are not included. This never fails the check
+- The statuses are as follows. `existing` does not fail the check. (b is the reference value, v is the current value)
+  - Metrics with a threshold, only when v is over the threshold: `new` if there is no b or b is at or below the threshold; `worsened` if v > b; otherwise `existing`
+  - Metrics that track increases: not judged without a reference. A missing b counts as 0. When v > b, the status is `new` if b is 0, otherwise `worsened`
+  - A metric that was disabled when the reference was created is treated as having no reference
+- When there is a baseline, `--base-report` only supplies the "Before" values and does not change the verdict
+- The check fails if there is at least one `new` or `worsened` violation with severity error
+- `check --allow-empty` skips paths that do not exist and continues even if there is no file to measure. It is used to measure the base commit
+- Exit codes: 0 means passed, 1 means failed because of violations, 2 means a configuration or runtime error
 
-## 5. 出力
+## 5. Output
 
-- 人が読むテキストと、CI や AI が読む JSON(`schemaVersion` 付き)
-- 無効化した指標と除外件数を毎回表示する
-- 形式は [json-schema.md](json-schema.md)
-- 同じ入力なら1バイトも変わらない。時刻や絶対パスを含めない。ほかのツールの文にある絶対パスは、ルートの中なら相対パス、外ならファイル名だけにする
+- Text for people, and JSON (with a `schemaVersion`) for CI and AI
+- Disabled metrics and the number of suppressions are always shown
+- The format is described in [json-schema.md](json-schema.md)
+- The same input gives byte-for-byte the same output. Times and absolute paths are never included. Absolute paths in text from other tools become relative paths if they are inside the root, and bare file names if they are outside it
 
 ## 6. GitHub Action
 
-- CLI を呼ぶだけの薄いラッパー。文面は CLI の `report` が作り、Action は投稿だけを担当する
-- 要約コメントは PR に1件。目印を埋め込み、push のたびに更新する
-- 各チェックの合否は次のとおり。渡さなかったチェックは表に出さない
-  - `dart analyze`: ERROR と WARNING を失敗とし、INFO は件数だけ出す
-  - テストと依存ルール: 失敗が1件でもあるか、テストが0件なら失敗。全件スキップは、0件とせず合格
-  - 結果を読めない(ファイルがない、途中で終わっている、形式が崩れている)ときは合格にせず、要約を書いてから終了コード 2 で終わる
-- 差分の行へのコメントは、失敗の原因のうち、PR で変わったファイルにあるものだけで最大10件。同じ指摘は、目印で見つけて更新する。名前の行が差分にないとき、ファイル単位の指標、マージ結果と PR の先頭でファイルが違うときは、ファイルへのコメントにする。解消した指摘のコメントは残す
-- 全件の詳細は Actions の実行結果ページに出す
-- 分岐元のコミットも計測し「変更前 → 変更後」を出す
-- `dart analyze`、テスト、依存ルールの結果を1つの表にまとめる
-- 権限は `contents: read` と `pull-requests: write` だけ
-- 分岐元は、チェックアウトが GitHub の作るマージ結果なら1つ目の親、それ以外は分岐点のコミット。PR 側の設定で測る。PR で足したばかりのパッケージは、違反0件とみなす
-- 分岐元を測れないときは、ベースラインがあれば「変更前」を省いて続け、なければ終了コード 2
-- 1つの PR で複数のパッケージを測るときは、`working-directory` ごとに要約コメントを分ける
-- 途中で落ちたときは、前回の合格を残さず、失敗したことを書く
-- フォークからの PR などで投稿できないときは、失敗にせず実行結果ページに同じ要約を出す
+- The Action is a thin wrapper that only calls the CLI. The CLI's `report` command writes the text; the Action only posts it
+- There is one summary comment per PR. It contains a hidden marker and is updated on every push
+- Each check passes or fails as follows. Checks that were not supplied do not appear in the table
+  - `dart analyze`: ERROR and WARNING fail. INFO is only counted
+  - Tests and dependency rules: fail if there is at least one failure or if there are 0 tests. If every test was skipped, that is not 0 tests, and the check passes
+  - If a result cannot be read (the file is missing, cut short or malformed), the check does not pass. The summary is written first, then the run ends with exit code 2
+- Comments on diff lines cover only causes of failure in files the PR changed, up to 10. The same finding is located by its marker and updated. The comment goes on the file instead of a line when the line with the declaration's name is not in the diff, when the metric is per-file, or when the file differs between the merge result and the PR head. Comments on resolved findings are kept
+- Details of every item appear on the Actions run's summary page
+- The base commit is also measured, to show "Before → After"
+- The results of `dart analyze`, tests and dependency rules are combined into one table
+- The only permissions are `contents: read` and `pull-requests: write`
+- The base commit is the first parent if the checkout is the merge result GitHub creates, and otherwise the commit where the branch forked. It is measured with the PR's configuration. A package that the PR has just added is treated as having 0 violations there
+- If the base commit cannot be measured, the run continues without the "Before" values when there is a baseline, and otherwise ends with exit code 2
+- When one PR measures several packages, each `working-directory` gets its own summary comment
+- If the run crashes partway, the comment says that it failed, so an earlier pass is not left in place
+- If comments cannot be posted, as with PRs from forks, that does not fail the run. The same summary appears on the run's summary page
 
-## 7. 制約
+## 7. Constraints
 
-- `analyzer` を使うのは `lib/src/analysis/` だけ
-- 対象アプリの `dev_dependencies` には入れず `dart pub global activate` で入れる
-- `dart_arch_test` 0.3系は `analyzer` 12 未満を必要とするため、この CLI の依存には入れない。使う側のテストか、別のパッケージで実行する
-- Dart 3.13 以上
+- Only `lib/src/analysis/` uses `analyzer`
+- The tool is installed with `dart pub global activate`, not added to the target app's `dev_dependencies`
+- `dart_arch_test` 0.3.x needs `analyzer` below 12, so it is not a dependency of this CLI. Run it from your own tests or from a separate package
+- Dart 3.13 or later

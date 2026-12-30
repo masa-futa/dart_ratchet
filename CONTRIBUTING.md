@@ -1,34 +1,36 @@
-# 進め方
+# Contributing
 
-1つの issue を、次の順で進めます。
+Write code, docs, commits, issues and pull requests in English.
 
-1. **実装計画** — issue のコメントに、変えるファイル・振る舞い・テストを書く
-2. **計画のレビュー** — 計画を書いた担当とは別の AI sub agent が見る
-3. **実装** — テストを含める
-4. **PR** — `Closes #番号` を付け、確かめたことを書く
-5. **PR のレビュー** — 実装した担当とは別の AI sub agent が見る
-6. **マージ** — 指摘の解消と CI の成功を条件に squash merge する
+Each issue goes through these steps, in order.
 
-## レビューの観点
+1. **Plan** — comment on the issue with the files to change, the behavior and the tests
+2. **Plan review** — done by a different AI sub-agent from the one that wrote the plan
+3. **Implementation** — includes tests
+4. **PR** — add `Closes #<number>` and say what you verified
+5. **PR review** — done by a different AI sub-agent from the one that wrote the code
+6. **Merge** — squash merge once the findings are resolved and CI passes
 
-- **要件**: [仕様](docs/specification.md) と issue の完了条件を満たすか。仕様にない動きを足していないか
-- **品質**: 間違った判定、落ちる入力、足りないテストがないか。期待値は実装の出力を写さず、手で計算しているか
-- **制約**: 仕様の「制約」を守るか。出力が決定的か。権限が最小か
-- **公式の記述**: 次の公式文書に沿うか
+## What reviewers check
 
-指摘は `must`(直すまでマージしない)と `should`(直すか、理由を書く)に分け、根拠を `ファイル:行` で示します。
+- **Requirements**: does it meet the [specification](docs/specification.md) and the issue's completion criteria? Does it add behavior that is not in the specification?
+- **Quality**: are there wrong verdicts, inputs that crash it, or missing tests? Were expected values worked out by hand rather than copied from the implementation's output?
+- **Constraints**: does it respect the "Constraints" section of the specification? Is the output deterministic? Are permissions minimal?
+- **Official documentation**: does it follow the official documents below?
 
-## 前提にする公式文書
+Label each finding `must` (no merge until it is fixed) or `should` (fix it, or write down why not), and cite the evidence as `file:line`.
+
+## Official documentation we rely on
 
 - [Package layout](https://dart.dev/tools/pub/package-layout) / [pubspec](https://dart.dev/tools/pub/pubspec) / [pub global](https://dart.dev/tools/pub/cmd/pub-global)
 - [Effective Dart](https://dart.dev/effective-dart)
-- [analyzer の変更履歴](https://pub.dev/packages/analyzer/changelog)
-- [test の JSON reporter](https://github.com/dart-lang/test/blob/master/pkgs/test/doc/json_reporter.md)
-- [Action のメタデータ](https://docs.github.com/en/actions/reference/workflows-and-actions/metadata-syntax)
-- [Actions の安全な使い方](https://docs.github.com/en/actions/reference/security/secure-use)
+- [analyzer changelog](https://pub.dev/packages/analyzer/changelog)
+- [test JSON reporter](https://github.com/dart-lang/test/blob/master/pkgs/test/doc/json_reporter.md)
+- [Action metadata](https://docs.github.com/en/actions/reference/workflows-and-actions/metadata-syntax)
+- [Using Actions securely](https://docs.github.com/en/actions/reference/security/secure-use)
 - [Workflow commands](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands)
 
-## 手元での確認
+## Checking locally
 
 ```bash
 dart format --output=none --set-exit-if-changed .

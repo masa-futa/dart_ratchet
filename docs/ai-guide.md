@@ -1,53 +1,53 @@
-# AI エージェント向けの手順
+# Guide for AI agents
 
-コードを変えた後に品質を確かめ、悪化を直すための手順です。`AGENTS.md` や `CLAUDE.md` から、この文書へのリンクか下の「貼り付ける文面」を使ってください。
+How to check quality after changing code, and fix any regressions. From `AGENTS.md` or `CLAUDE.md`, link to this document or use the [text to paste](#text-to-paste) below.
 
-## 手順
+## Steps
 
-1. 変更の前の状態を測る。ベースライン(`quality_baseline.json`)があれば省ける
+1. Measure the state before your change. You can skip this if there is a baseline (`quality_baseline.json`)
 
    ```console
    $ dart_ratchet check --format json --output /tmp/before.json
    ```
 
-2. コードを変える
-3. 測る
+2. Change the code
+3. Measure
 
    ```console
    $ dart_ratchet check --base-report /tmp/before.json --format json --output /tmp/after.json
    ```
 
-4. 終了コードを見る。0 なら終わり。2 なら判定できていないので、標準エラーの原因を直して測り直す
-5. 1 なら、直すものを取り出す
+4. Look at the exit code. If it is 0, you are done. If it is 2, there is no verdict: fix the cause shown on stderr and measure again
+5. If it is 1, list what to fix
 
    ```console
    $ jq '.findings[] | select(.severity == "error" and .status != "existing")
        | {file, line, symbol, metric, before, value, threshold, details}' /tmp/after.json
    ```
 
-6. 直して 3 に戻る
+6. Fix it and go back to step 3
 
-## 読み方
+## Reading the result
 
-- `status` が `existing` のものは、前からある違反。頼まれていなければ触らない
-- `value` を `threshold` 以下にするか、`baseline` 以下に戻せば合格になる。`threshold` が `null` の指標は、`before` か `baseline` より増えた分を減らす
-- `severity` が `warning` のものは合否に影響しない。変更した箇所のものだけ、直すか判断する
-- 全項目の意味は [json-schema.md](json-schema.md)
+- A finding whose `status` is `existing` was already a violation. Leave it alone unless you were asked to fix it
+- To pass, bring `value` down to `threshold` or below, or back to `baseline` or below. For metrics whose `threshold` is `null`, remove the increase over `before` or `baseline`
+- A finding whose `severity` is `warning` does not affect the verdict. Consider fixing only those in code you changed
+- [json-schema.md](json-schema.md) describes every field
 
-## してはいけないこと
+## What not to do
 
-合格にするために次のことをしない。必要だと考えたら、理由を添えて人に確認する。
+Do not do any of the following to make the check pass. If you think one is necessary, give your reason and ask a person.
 
-- `quality.yaml` のしきい値を緩める、指標を無効にする
-- `dart_ratchet baseline` で、悪化した値を記録する
-- `// quality:ignore` で外す
-- 意味のまとまりを無視して、数値のためだけに関数を分ける
+- Loosen a threshold or disable a metric in `quality.yaml`
+- Record a worse value with `dart_ratchet baseline`
+- Suppress the violation with `// quality:ignore`
+- Split a function only to improve the number, ignoring what belongs together
 
-## 貼り付ける文面
+## Text to paste
 
 ```markdown
-Dart のコードを変えたら、`dart_ratchet check --format json` を実行する。
-終了コードが 1 なら、`findings` のうち `severity` が `error` で `status` が `existing` 以外のものを直す。
-2 なら判定できていないので、標準エラーの原因を直す。
-しきい値の変更、ベースラインの書き直し、`quality:ignore` の追加は、人に確認してから行う。
+After changing Dart code, run `dart_ratchet check --format json`.
+If the exit code is 1, fix the entries in `findings` whose `severity` is `error` and whose `status` is not `existing`.
+If it is 2, there is no verdict: fix the cause shown on stderr.
+Ask a person before changing a threshold, rewriting the baseline or adding `quality:ignore`.
 ```

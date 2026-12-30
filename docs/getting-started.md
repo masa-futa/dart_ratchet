@@ -1,45 +1,45 @@
-# 導入の手順
+# Getting started
 
-Dart 3.13 以上が要ります。計測するプロジェクトの `pubspec.yaml` は変えません。
+You need Dart 3.13 or later. The `pubspec.yaml` of the project you measure does not change.
 
-## 1. 入れて測る
+## 1. Install and measure
 
 ```console
 $ dart pub global activate --source git https://github.com/masa-futa/dart_ratchet.git
-$ cd <pubspec.yaml のある場所>
+$ cd <directory containing pubspec.yaml>
 $ dart_ratchet check
 ```
 
-`lib` と `bin` を測り、しきい値を超えた宣言を表示します。error が1件でもあれば終了コード 1 です。
+This measures `lib` and `bin` and lists the declarations that are over a threshold. If there is at least one error, the exit code is 1.
 
-## 2. 既存の違反を許容する
+## 2. Accept existing violations
 
 ```console
 $ dart_ratchet baseline
 $ git add quality_baseline.json
 ```
 
-記録した値までは許容し、新しい違反と、記録より悪くなったものだけを失敗にします。直して値が下がったら、同じコマンドで書き直してください。許容する値も下がります。
+Values up to the recorded ones are accepted. Only new violations, and ones that got worse than recorded, fail. When a fix brings a value down, run the same command again to lower the accepted value too.
 
-GitHub Action だけで使うなら、この手順は省けます。Action は PR の分岐元と比べます。ローカルでも同じ判定にしたいときに作ってください。
+You can skip this step if you only use the GitHub Action, which compares with the PR's base commit. Create a baseline when you want the same verdict locally.
 
-## 3. CI で止める
+## 3. Fail CI on regressions
 
-[README の workflow](../README.md#github-action) を `.github/workflows/quality.yml` に置きます。PR に結果の表が1件付き、push のたびに更新されます。
+Save the [workflow in the README](../README.md#github-action) as `.github/workflows/quality.yml`. The PR gets one comment with a table of results, updated on every push.
 
-モノレポでは、パッケージごとに Action を呼び、`working-directory` を指定します。要約のコメントはパッケージごとに分かれます。
+In a monorepo, call the Action once per package and set `working-directory`. Each package gets its own summary comment.
 
-GitHub Actions 以外では、`dart_ratchet check` の終了コードで判定できます。
+Outside GitHub Actions, use the exit code of `dart_ratchet check`.
 
-| 終了コード | 意味 |
+| Exit code | Meaning |
 | --- | --- |
-| 0 | 合格 |
-| 1 | 違反あり |
-| 2 | 設定の誤り、構文エラーなどで判定できない |
+| 0 | Passed |
+| 1 | Failed because of violations |
+| 2 | No verdict, because of a configuration mistake, a syntax error or similar |
 
-## 4. 設定を変える
+## 4. Change the configuration
 
-変えたいところだけを `quality.yaml` に書きます。
+Put only what you want to change in `quality.yaml`.
 
 ```yaml
 paths: [lib, bin, tool]
@@ -52,19 +52,19 @@ metrics:
   lcom4: true
 ```
 
-指標の一覧と既定値は[仕様の 2](specification.md#2-指標)、書き方は[仕様の 3](specification.md#3-設定qualityyaml)にあります。
+The metrics and their defaults are in [section 2 of the specification](specification.md#2-metrics), and the syntax is in [section 3](specification.md#3-configuration-qualityyaml).
 
-1か所だけ外すときは、理由を付けてコードに書きます。外した件数は毎回表示されます。
+To suppress a single violation, write a comment in the code with a reason. The number of suppressions is always shown.
 
 ```dart
-// quality:ignore cyclomatic-complexity -- 状態遷移の表をそのまま写しているため
+// quality:ignore cyclomatic-complexity -- mirrors the state transition table as is
 State next(State state, Event event) {
 ```
 
-## 5. 直す順番を決める
+## 5. Decide what to fix first
 
 ```console
 $ dart_ratchet hotspots --since 2026-01-01
 ```
 
-よく変わり、複雑なファイルから順に表示します。既存の違反を減らすときは、ここから始めると効果が出やすくなります。Git 2.37 以上が要ります。
+This lists files that are complex and change often, highest score first. Starting here makes it more likely that reducing existing violations pays off. Git 2.37 or later is required.

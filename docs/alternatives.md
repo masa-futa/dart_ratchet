@@ -1,31 +1,31 @@
-# 既存ツールとの比較
+# Comparison with existing tools
 
-2026-12-30 時点の pub.dev の公開版について、README、文書、ソースを読んで比べました。動かして精度を比べたものではありません。「見当たらない」は、読んだ範囲で見つからなかったという意味です。
+This compares the versions published on pub.dev as of 2026-12-30, based on reading their READMEs, documentation and source. We did not run them to compare accuracy. "Not found" means we did not find it in what we read.
 
-| | [dartrics](https://pub.dev/packages/dartrics) 1.6.1 | [loam](https://pub.dev/packages/loam) 0.1.18 | [crap4dart](https://pub.dev/packages/crap4dart) 0.33.1 | [assay_cli](https://pub.dev/packages/assay_cli) 0.2.0 | [flutter_quality_ratchet](https://pub.dev/packages/flutter_quality_ratchet) 0.1.1 | dart_ratchet(計画) |
+| | [dartrics](https://pub.dev/packages/dartrics) 1.6.1 | [loam](https://pub.dev/packages/loam) 0.1.18 | [crap4dart](https://pub.dev/packages/crap4dart) 0.33.1 | [assay_cli](https://pub.dev/packages/assay_cli) 0.2.0 | [flutter_quality_ratchet](https://pub.dev/packages/flutter_quality_ratchet) 0.1.1 | dart_ratchet (planned) |
 | --- | --- | --- | --- | --- | --- | --- |
-| 主な目的 | 指標の計測と AI による改善 | 不要コード、重複、AI 特有の粗さ | 複雑度とテスト網羅率からのリスク | 規則の判定 | 行数や禁止パターンの件数 | 指標の悪化を止める |
-| 循環的複雑度 | ○ | ○ | ○ | ○ | 見当たらない | ○ |
-| LCOM4 | ○(既定のしきい値なし) | 見当たらない | 見当たらない | 見当たらない | 見当たらない | ○ |
-| `!` の検出 | 見当たらない | 見当たらない | ○ | ○ | 正規表現で書ける | ○(増加だけ) |
-| 既存の違反を記録するファイル | △(理由付きの除外。値は持たない) | ○(値は持たず、記録済みの宣言は悪化しても通る) | ○(キーに行番号と、値の入ったメッセージを含む) | ○ | ○(ファイルごとの件数か行数) | ○(宣言ごとの値) |
-| 変更前後の値の比較 | ○(宣言ごと。悪化しても終了コード 0) | 見当たらない | 見当たらない | 全体の集計値だけ(判定に影響しない) | ファイルごとに比較 | ○(悪化で失敗) |
-| GitHub Action | 見当たらない | 見当たらない | workflow のひな型 | workflow の例 | ○ | ○ |
-| PR の要約コメント | Markdown の出力まで | 見当たらない | 見当たらない | Markdown の出力まで | 実行結果ページの表まで | ○ |
+| Main purpose | Measuring metrics and improving them with AI | Unused code, duplication, sloppiness typical of AI | Risk from complexity and test coverage | Checking rules | Line counts and counts of banned patterns | Stopping metrics from getting worse |
+| Cyclomatic complexity | Yes | Yes | Yes | Yes | Not found | Yes |
+| LCOM4 | Yes (no default threshold) | Not found | Not found | Not found | Not found | Yes |
+| Detects `!` | Not found | Not found | Yes | Yes | Can be written as a regular expression | Yes (increases only) |
+| File that records existing violations | Partly (exclusions with reasons; no values) | Yes (no values; a recorded declaration passes even if it gets worse) | Yes (the key includes the line number and a message containing the value) | Yes | Yes (violation or line count per file) | Yes (value per declaration) |
+| Compares values before and after | Yes (per declaration; exit code 0 even if they get worse) | Not found | Not found | Overall totals only (does not affect the verdict) | Per file | Yes (fails on regressions) |
+| GitHub Action | Not found | Not found | Workflow template | Workflow example | Yes | Yes |
+| PR summary comment | Markdown output only | Not found | Not found | Markdown output only | Table on the run's summary page only | Yes |
 
-## 既存のツールを使うほうがよい場合
+## When an existing tool is the better choice
 
-- **指標を幅広く見たい、AI に直させたい**: dartrics。結合度や認知的複雑度まであり、出典も示される
-- **不要コードや重複を見つけたい**: loam
-- **テスト網羅率と合わせて見たい**: crap4dart
-- **`print` や色の直書きなど、決まった書き方を減らしたい**: flutter_quality_ratchet
+- **You want a broad set of metrics, or want AI to fix the code**: dartrics. It goes as far as coupling and cognitive complexity, and cites its sources
+- **You want to find unused or duplicate code**: loam
+- **You want to look at test coverage as well**: crap4dart
+- **You want fewer uses of specific patterns, such as `print` or hard-coded colors**: flutter_quality_ratchet
 
-## それでも作る理由
+## Why build this anyway
 
-調べた範囲では、次の3つをまとめて満たすものがありませんでした。
+Among the tools we looked at, none does all three of these.
 
-1. 宣言ごとの指標の値を記録し、**値が悪くなったときだけ失敗**にする
-2. 行がずれても同じ宣言と照合する
-3. 何を直せばよいかを、PR の1件のコメントに「変更前 → 変更後」で出す
+1. Records the metric values of each declaration and **fails only when a value gets worse**
+2. Matches the same declaration even when lines move
+3. Shows what to fix as "Before → After" in a single PR comment
 
-最も近いのは dartrics です。指標の計測は大きく重なり、2 を満たし、3 の本文も Markdown で出せます。足りないのは、悪化での失敗と PR への投稿です。このため指標は増やさず、判定と伝え方に絞ります。dartrics が悪化で失敗できるようになり、JSON も安定しているなら、計測を任せて判定とコメントだけを残す案を検討します。
+dartrics comes closest. Its metrics overlap heavily with ours, it does 2, and it can produce the text for 3 as Markdown. What it lacks is failing on regressions and posting to the PR. So we will not add more metrics, and will focus on the verdict and how it is communicated. If dartrics becomes able to fail on regressions and its JSON is stable, we will consider leaving measurement to it and keeping only the verdict and the comment.
