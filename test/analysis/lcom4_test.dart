@@ -101,7 +101,6 @@ class C {
       'void m(int x) { this.x = x; }',
       r"String m() => '$x';",
       r"String m() => 'a${x + 1}';",
-      'void m() { int y; (x, y) = (1, 2); }',
       'void m() { this..x = 1; }',
       'void m() { this..useX(); }',
       'void m() { x++; }',

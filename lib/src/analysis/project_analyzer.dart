@@ -9,6 +9,7 @@ import '../model/measurement.dart';
 import '../model/report.dart';
 import 'metrics/registry.dart';
 import 'parser.dart';
+import 'suppressions.dart';
 
 final class AnalysisResult {
   const AnalysisResult({
@@ -36,7 +37,10 @@ AnalysisResult analyzeProject({
     for (final pattern in config.exclude) Glob(pattern, context: p.posix),
   ];
   final versions = LanguageVersions();
+  final knownMetrics = {for (final m in config.metrics) m.descriptor.id};
   final measurements = <Measurement>[];
+  final suppressions = <Suppression>[];
+  var suppressed = 0;
   var files = 0;
   var excluded = 0;
   for (final (absolute, relative) in _dartFiles(root, paths)) {
@@ -50,12 +54,23 @@ AnalysisResult analyzeProject({
       content: _read(absolute, relative),
       languageVersion: versions.forDirectory(p.dirname(absolute)),
     );
+    final comments = parseSuppressions(source, knownMetrics);
+    suppressions.addAll([for (final c in comments) c.suppression]);
     for (final metric in allMetrics) {
       final settings = config.metrics.firstWhere(
         (m) => m.descriptor.id == metric.descriptor.id,
       );
       if (!settings.enabled) continue;
-      measurements.addAll(metric.measure(source, settings.options));
+      final lines = {
+        for (final c in comments)
+          if (c.suppression.metrics.contains(metric.descriptor.id))
+            ?c.targetLine,
+      };
+      for (final m in metric.measure(source, settings.options)) {
+        final (rest, count) = applySuppressions(m, lines);
+        suppressed += count;
+        if (rest != null) measurements.add(rest);
+      }
     }
   }
   if (files == 0) {
@@ -64,8 +79,8 @@ AnalysisResult analyzeProject({
   return AnalysisResult(
     files: files,
     excludedFiles: excluded,
-    suppressed: 0,
-    suppressions: const [],
+    suppressed: suppressed,
+    suppressions: suppressions,
     measurements: measurements..sort(Measurement.compare),
   );
 }

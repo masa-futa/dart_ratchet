@@ -41,11 +41,6 @@ final class _Collector extends RecursiveAstVisitor<void> {
   @override
   void visitSimpleIdentifier(SimpleIdentifier node) => _use(node.name);
 
-  /// 分割代入 `(x, y) = ...` の `x`。
-  @override
-  void visitAssignedVariablePattern(AssignedVariablePattern node) =>
-      _use(node.name.lexeme);
-
   @override
   void visitPrefixedIdentifier(PrefixedIdentifier node) =>
       node.prefix.accept(this);

@@ -119,6 +119,14 @@ extension on int { void m() {} }
     );
   });
 
+  test('まとめた宣言の2つ目以降は、名前の行から始まる', () {
+    final units = parse('''
+final a = () {},
+    b = () {};
+''').functions;
+    expect(units.map((u) => u.startLine), [1, 2]);
+  });
+
   test('line は名前、startLine はアノテーションの行', () {
     final unit = parse('''
 /// 説明。
