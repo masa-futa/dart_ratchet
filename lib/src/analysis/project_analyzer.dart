@@ -33,10 +33,13 @@ final class AnalysisResult {
 }
 
 /// [paths] の Dart ファイルを測る。[root] と [paths] は絶対パス。
+///
+/// [allowEmpty] なら、ないパスを飛ばし、0ファイルでも続ける。
 AnalysisResult analyzeProject({
   required String root,
   required List<String> paths,
   required Config config,
+  bool allowEmpty = false,
 }) {
   final excludes = [
     for (final pattern in config.exclude) Glob(pattern, context: p.posix),
@@ -49,7 +52,10 @@ AnalysisResult analyzeProject({
   var suppressed = 0;
   final files = <String>[];
   var excluded = 0;
-  for (final (absolute, relative) in _dartFiles(root, paths)) {
+  for (final (absolute, relative) in _dartFiles(root, [
+    for (final path in paths)
+      if (!allowEmpty || _exists(path)) path,
+  ])) {
     if (excludes.any((glob) => glob.matches(relative))) {
       excluded++;
       continue;
@@ -80,7 +86,7 @@ AnalysisResult analyzeProject({
       }
     }
   }
-  if (files.isEmpty) {
+  if (files.isEmpty && !allowEmpty) {
     throw RatchetException('計測する Dart ファイルがありません(対象外 $excluded件)');
   }
   return AnalysisResult(
@@ -93,8 +99,11 @@ AnalysisResult analyzeProject({
   );
 }
 
+bool _exists(String path) =>
+    FileSystemEntity.typeSync(path) != FileSystemEntityType.notFound;
+
 String _resolve(String path) {
-  if (FileSystemEntity.typeSync(path) == FileSystemEntityType.notFound) {
+  if (!_exists(path)) {
     throw RatchetException('$path がありません');
   }
   return File(path).resolveSymbolicLinksSync();

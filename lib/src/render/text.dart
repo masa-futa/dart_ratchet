@@ -1,5 +1,6 @@
 import '../model/metric_descriptor.dart';
 import '../model/report.dart';
+import 'printable.dart';
 
 /// 人が読むテキスト。
 String renderText(Report report) {
@@ -12,8 +13,10 @@ String renderText(Report report) {
     final base = finding.baseline == null ? '' : '、基準 ${finding.baseline}';
     final limit = finding.threshold == null ? '' : '、上限 ${finding.threshold}';
     buffer.writeln(
-      '$mark ${m.file}:${m.line}$symbol: '
-      '${labels[m.metric]} ${m.value}$limit$base [${m.metric}]',
+      printable(
+        '$mark ${m.file}:${m.line}$symbol: '
+        '${labels[m.metric]} ${m.value}$limit$base [${m.metric}]',
+      ),
     );
     for (final detail in m.details) {
       buffer.writeln('    $detail');

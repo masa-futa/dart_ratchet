@@ -75,6 +75,27 @@ void main() {
     expect(top.out, isNot(contains(project.root.path)));
   });
 
+  test('--allow-empty は、ないパスと0件を空の結果にする', () async {
+    final project = TestProject({'quality.yaml': 'paths: [lib, tool]'});
+    for (final arguments in [
+      ['check', '--allow-empty'],
+      ['check', '--allow-empty', 'nothing'],
+    ]) {
+      final result = await project.run(arguments);
+      expect(result.code, 0);
+      expect(result.out, contains('計測 0ファイル'));
+    }
+    expect((await project.run(['check'])).code, 2);
+  });
+
+  test('ファイル名の改行から、ログのコマンドを作らせない', () async {
+    const name = 'lib/a\n::error::x.dart';
+    final ok = await TestProject({name: _bad}).run(['check']);
+    expect(ok.out, contains(r'警告 lib/a\u000a::error::x.dart:1'));
+    final broken = await TestProject({name: 'void f( {'}).run(['check']);
+    expect(broken.err, isNot(contains('\n::error')));
+  }, testOn: '!windows');
+
   test('計測するファイルがなければ合格にしない', () async {
     final result = await TestProject({'lib/a.txt': ''}).run(['check']);
     expect(result.code, 2);
