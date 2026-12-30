@@ -4,6 +4,27 @@ A CLI and GitHub Action that measures Dart / Flutter code quality and fails CI *
 
 > Early release: anything may change before 1.0. Tested on Linux and macOS; not yet on Windows.
 
+## How it differs from `dart analyze`
+
+`dart analyze` checks the code against rules. `dart_ratchet` measures each function and compares the numbers with how they were before.
+
+![The same pull request in both tools. dart analyze looks at the code as it is now and finds no issues. dart_ratchet sees that the complexity went from 12 to 18, over the limit of 15, and fails.](https://raw.githubusercontent.com/masa-futa/dart_ratchet/main/doc/images/difference.png)
+
+| | `dart analyze` | `dart_ratchet` |
+| --- | --- | --- |
+| Asks | Does the code break a rule? | Did the code get worse? |
+| Finds | Type errors, likely bugs, style problems | Functions that grow too complex, deep or long, and more `!`, `as` and `dynamic` |
+| Compares with | Nothing; only the current code | The recorded values, or the base of the pull request |
+| Code that was already bad | Reported every time, until you fix, ignore or turn it off | Accepted, as long as it does not get worse |
+
+It does not replace `dart analyze`. Run both; the GitHub Action shows the two results in one table.
+
+### Why "ratchet"
+
+A ratchet turns in one direction only. Record today's values, and you can adopt the tool in an old codebase without fixing everything first. When code improves, record it again, and that becomes the new line.
+
+![Complexity of one function over four pull requests. It starts at 24, over the limit of 15, and is accepted. Raising it to 27 fails. Lowering it to 19 passes and is recorded, so 22 then fails.](https://raw.githubusercontent.com/masa-futa/dart_ratchet/main/doc/images/ratchet.png)
+
 ## CLI
 
 ```console
