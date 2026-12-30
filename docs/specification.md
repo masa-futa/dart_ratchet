@@ -91,7 +91,7 @@ metrics:
     shared-fields: [state]
 ```
 
-- 先頭のコメントに `GENERATED` と、`DO NOT MODIFY` か `DO NOT EDIT` のあるファイルは、`exclude` と同じ扱いにする
+- 最初のコードより前のコメントに、`GENERATED` と、`DO NOT MODIFY` か `DO NOT EDIT` が同じ行か隣の行にあるファイル(大文字と小文字は区別しない。`///` では同じ行だけ)は、`exclude` と同じ扱いにする
 - 隠しディレクトリ、`pubspec.yaml` と同じ階層の `build`、ディレクトリの中のリンクは読まない。計測するファイルが1つもなければ終了コード 2
 - ファイルがなければ `recommended` を使う。`exclude` はプリセットに追加し、`paths` と指標ごとの設定は書いた値で置き換える。`exclude` はルートからの相対パスに対する glob で、ディレクトリは `lib/x/**` と書く
 - `paths` を省くと、ある方の `lib` と `bin` を測る。`check` にパスを渡せば、そちらを優先する

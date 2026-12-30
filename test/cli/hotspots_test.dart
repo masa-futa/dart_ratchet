@@ -264,6 +264,7 @@ void main() {
       ('log.showSignature', 'true'),
       ('color.ui', 'always'),
       ('format.pretty', 'fuller'),
+      ('diff.orderFile', '/nonexistent'),
     ]) {
       _git(project.root.path, ['config', key, value]);
     }

@@ -11,7 +11,7 @@
 | `summary.errors` / `warnings` | `new` と `worsened` の件数。`existing` は含めない |
 | `summary.existing` | 許容した既存の違反の件数 |
 | `summary.improved` | 基準より良くなった件数。1以上なら `dart_ratchet baseline` で基準を更新できる |
-| `summary.files` / `excludedFiles` | 計測したファイル数 / `exclude` で外した数 |
+| `summary.files` / `excludedFiles` | 計測したファイル数 / `exclude` と生成コードの判定で外した数 |
 | `summary.suppressed` | 除外コメントで外した件数 |
 | `metrics[]` | 全指標。無効な指標も `enabled: false` で載せる。登録順 |
 | `suppressions[]` | 除外コメントの一覧(file、line、metrics、reason) |
