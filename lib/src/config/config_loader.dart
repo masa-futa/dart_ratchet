@@ -73,7 +73,9 @@ final class _ConfigParser {
       'severity',
       ...descriptor.options.keys,
     });
+    // 設定を書いた指標は、既定で無効でも測る。
     return base.copyWith(
+      enabled: true,
       threshold: _maybe(fields['threshold'], _threshold),
       severity: _maybe(fields['severity'], _severity),
       options: {

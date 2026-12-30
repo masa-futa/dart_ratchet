@@ -65,6 +65,7 @@ final class HotspotsCommand extends Command<int> {
       );
     }
     final result = _measure(project);
+    _noteUntracked(result.files, history.tracked);
     final report = HotspotsReport(
       files: result.files.length,
       excludedFiles: result.excludedFiles,
@@ -82,6 +83,17 @@ final class HotspotsCommand extends Command<int> {
           : renderHotspots(report),
     );
     return ExitCodes.passed;
+  }
+
+  /// 記録と名前が違うファイル(濁点の表し方、大文字と小文字)も、黙って消さない。
+  void _noteUntracked(List<String> files, Set<String> tracked) {
+    final missing = files.where((file) => !tracked.contains(file)).toList();
+    if (missing.isEmpty) return;
+    final rest = missing.length > 3 ? ' ほか${missing.length - 3}件' : '';
+    err.writeln(
+      '注意: Git の記録に同じ名前がないため、数えていないファイルがあります: '
+      '${missing.take(3).join(', ')}$rest',
+    );
   }
 
   int _parseTop(String value) {

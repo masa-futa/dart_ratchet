@@ -9,11 +9,13 @@ const _metric = Lcom4();
 List<Measurement> _measure(String content) =>
     _metric.measure(parse(content), _metric.descriptor.options).toList();
 
-/// フィールド x を使う `useX` と [method] の塊の数。[method] が x を使えば 1。
+/// `x` の塊と、`m` を呼ぶ `o` の塊に [method] を足した数。`m` が x を使えば 1。
 int? _withX(String method) => measure(_metric, '''
 class C {
   int x = 0;
   int useX() => x;
+  int o = 0;
+  void useO() { o; m(); }
   $method
 }
 ''')['C'];
@@ -36,16 +38,31 @@ class C {
 /// 説明
 @deprecated
 class C {
-  void alone() {}
   int readY() => y;
   int x = 0, y = 0, unused = 0;
   int readX() => x;
   void writeY() => y = 1;
 }
 ''');
-    expect(m.value, 3);
-    expect(m.details, ['alone', 'readY, y, writeY', 'x, readX']);
+    expect(m.value, 2);
+    expect(m.details, ['readY, y, writeY', 'x, readX']);
     expect((m.line, m.startLine), (3, 2));
+  });
+
+  test('データと振る舞いの両方を持つ塊だけを数える', () {
+    final [m] = _measure('''
+class C {
+  int x = 0, y = 0, z = 0;
+  int readX() => x;
+  int readY() => y;
+  String get name => 'c';
+  void stateless() {}
+  int get plain => z;
+  set plain(int n) => z = n;
+}
+''');
+    expect(m.details, ['x, readX', 'y, readY']);
+    expect(measure(_metric, 'class C { int x = 0; int get a => x; }'), isEmpty);
   });
 
   test('呼び出し、getter、tear-off でつながる', () {
@@ -73,6 +90,8 @@ class Pair {
   int x = 0, y = 0;
   int get v => x;
   set v(int n) => y = n;
+  int a() => x;
+  int b() => y;
 }
 class Late {
   final int x = 0;
@@ -189,7 +208,8 @@ C();
   Map<String, Object?> toJson() => {};
   List<Object?> get props => [];
 '''),
-      1,
+      // x と o の塊だけ。
+      2,
     );
   });
 
@@ -198,10 +218,10 @@ C();
       measure(_metric, '''
 abstract class C {
   static int s = 0;
-  int x = 0;
+  int x = 0, y = 0;
   void hook();
-  int a() { hook(); copyWith(); return s; }
-  int b() { hook(); copyWith(); return s; }
+  int a() { hook(); copyWith(); return s + x; }
+  int b() { hook(); copyWith(); return s + y; }
   void copyWith() {}
 }
 '''),
@@ -212,8 +232,8 @@ abstract class C {
   test('対象外のクラスは値を出さない', () {
     expect(
       measure(_metric, '''
-class Widget extends StatelessWidget { final int x = 0; void a() {} void b() {} }
-class Prefixed extends w.StatelessWidget { int x = 0; void a() {} void b() {} }
+class Widget extends StatelessWidget { final int x = 0; void a() => x; }
+class Prefixed extends w.StatelessWidget { int x = 0; void a() => x; }
 class Data { final int x = 0; int get hashCode => x; String toString() => ''; }
 class NoField { void a() {} void b() {} }
 class OnlyStatic { static int x = 0; void a() => x; void b() {} }
@@ -221,9 +241,9 @@ class OnlyFields { int x = 0; }
 abstract class NoBody { int x = 0; void a(); }
 class Empty {}
 class Alias = Object with M;
-enum E { v; final int x = 0; void a() {} void b() {} }
+enum E { v; final int x = 0; void a() => x; }
 extension X on int { void a() {} void b() {} }
-extension type T(int x) { void a() {} void b() {} }
+extension type T(int x) { void a() => x; }
 '''),
       isEmpty,
     );
@@ -231,8 +251,8 @@ extension type T(int x) { void a() {} void b() {} }
 
   test('ignore-extends を置き換えられる', () {
     const source = '''
-class A extends StatelessWidget { int x = 0; void a() {} void b() {} }
-class B extends Base { int x = 0; void a() {} void b() {} }
+class A extends StatelessWidget { int x = 0, y = 0; void a() => x; void b() => y; }
+class B extends Base { int x = 0, y = 0; void a() => x; void b() => y; }
 ''';
     expect(
       measure(
@@ -250,7 +270,7 @@ class B extends Base { int x = 0; void a() {} void b() {} }
     expect(
       measure(
         _metric,
-        'mixin M on Object { int x = 0; int a() => x; void b() {} }',
+        'mixin M on Object { int x = 0, y = 0; int a() => x; int b() => y; }',
       ),
       {'M': 2},
     );
@@ -262,12 +282,13 @@ class B extends Base { int x = 0; void a() {} void b() {} }
 class Used extends Notifier<int> {
   void a() => state++;
   void b() => this.state = 0;
-  void c() {}
+  int y = 0;
+  int c() => y;
 }
 class Unused extends Notifier<int> { void a() {} void b() {} }
 ''');
       expect((used.symbol, used.value), ('Used', 2));
-      expect(used.details, ['a, b, state', 'c']);
+      expect(used.details, ['a, b, state', 'y, c']);
     });
 
     test('設定した名前に置き換わる', () {
@@ -310,7 +331,7 @@ class C(final int x, var int y, int z) {
 class NoField(int x) { int a() => x; int b() => x; }
 class Body(this.x) { int x; int a() => x; int b() => x; }
 '''),
-      {'C': 3, 'Body': 1},
+      {'C': 2, 'Body': 1},
     );
   });
 }

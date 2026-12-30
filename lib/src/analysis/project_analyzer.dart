@@ -57,10 +57,15 @@ AnalysisResult analyzeProject({
       excluded++;
       continue;
     }
+    final content = _read(absolute, relative);
+    if (_isGenerated(content)) {
+      excluded++;
+      continue;
+    }
     files.add(relative);
     final source = parseSource(
       path: relative,
-      content: _read(absolute, relative),
+      content: content,
       languageVersion: versions.forDirectory(p.dirname(absolute)),
     );
     final comments = useSuppressions
@@ -97,6 +102,15 @@ AnalysisResult analyzeProject({
     measurements: measurements..sort(Measurement.compare),
   );
 }
+
+/// 先頭のコメントで、生成したと名乗り、編集を禁じているか。
+bool _isGenerated(String content) {
+  final header = _leadingComments.stringMatch(content)!.toUpperCase();
+  return header.contains('GENERATED') &&
+      (header.contains('DO NOT MODIFY') || header.contains('DO NOT EDIT'));
+}
+
+final _leadingComments = RegExp(r'^(?:\s*//[^\n]*(?:\n|$))*');
 
 String _resolve(String path) {
   if (FileSystemEntity.typeSync(path) == FileSystemEntityType.notFound) {

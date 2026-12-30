@@ -200,6 +200,51 @@ void main() {
     expect(none.out, contains('期間: 2024-02-02 以降'));
   });
 
+  test('--since は、古い日時のコミットの先も数える', () async {
+    final project = _repository();
+    for (final (i, date) in [
+      '2026-06-01',
+      '2026-06-02',
+      '2020-01-01',
+      '2026-06-03',
+    ].indexed) {
+      _commit(project, {
+        'lib/a.dart': '$_simple// $i',
+      }, date: '${date}T00:00:00Z');
+    }
+    expect(await _hotspots(project, ['--since=2026-01-01']), [
+      ['lib/a.dart', 3, 1, 3],
+    ]);
+  });
+
+  test('Git の記録に同じ名前がないファイルを知らせる', () async {
+    final project = _repository({'lib/a.dart': _simple})
+      ..write('lib/new.dart', _simple);
+    final result = await project.run(['hotspots']);
+    expect(result.code, 0);
+    expect(result.err, contains('数えていないファイルがあります: lib/new.dart\n'));
+    _commit(project, {});
+    expect((await project.run(['hotspots'])).err, isEmpty);
+  });
+
+  test('計測するファイルに紛れた bare リポジトリの設定を読まない', () async {
+    final project = TestProject({'lib/a.dart': _simple});
+    _git(project.root.path, ['init', '-q', '--bare', '.']);
+    final result = await project.run(['hotspots']);
+    expect(result.code, 2);
+    expect(result.err, contains('safe.bareRepository'));
+  });
+
+  test('PATH の絶対パスだけから探す', () {
+    final project = TestProject({'bin/git': '', 'other/x': ''});
+    final root = project.root.path;
+    expect(findOnPath('git', '.::bin:$root/other', p.posix), isNull);
+    expect(
+      findOnPath('git', '$root/other:$root/bin', p.posix),
+      '$root/bin/git',
+    );
+  }, testOn: '!windows');
+
   test('無効にした指標でも測り、除外コメントは効かせない', () async {
     final project = _repository({
       'quality.yaml': 'metrics: {cyclomatic-complexity: false}',
