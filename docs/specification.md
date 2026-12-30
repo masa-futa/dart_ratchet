@@ -53,6 +53,7 @@
 - フィールドは、static でないものと、primary constructor の `final` か `var` の付いた引数
 - `x` と `this.x` の形だけを自分のメンバーの使用とみなす。引数やローカル変数に隠れた `x`、`other.x`、`super.x` は含めない。`this[i]` や `this + a` のような演算子の呼び出しも、呼び合いとみなさない
 - 名前が同じ getter と setter、フィールドとその setter は1つとみなす
+- フィールドと、getter と setter 以外のメソッドの両方を含む塊だけを数える。定数を返す getter、フィールドを読むだけの getter、フィールドを使わないメソッドは、分ける相手にならないため
 - `StatelessWidget` の継承、データクラス、フィールドのないクラス、生成コードは対象外
 - データクラス: インスタンスメソッドが `==`、`hashCode`、`toString`、`copyWith`、`toJson`、`props` だけのクラス。これらはほかのクラスでも数えない
 - 構文解析だけでは継承元のフィールドが見えない。`shared-fields` に書いた名前(`state` など)はフィールドとして扱う
@@ -76,6 +77,7 @@ metrics:
     shared-fields: [state]
 ```
 
+- 先頭のコメントに `GENERATED` と、`DO NOT MODIFY` か `DO NOT EDIT` のあるファイルは、`exclude` と同じ扱いにする
 - 隠しディレクトリ、`pubspec.yaml` と同じ階層の `build`、ディレクトリの中のリンクは読まない。計測するファイルが1つもなければ終了コード 2
 - ファイルがなければ `recommended` を使う。`exclude` はプリセットに追加し、`paths` と指標ごとの設定は書いた値で置き換える。`exclude` はルートからの相対パスに対する glob で、ディレクトリは `lib/x/**` と書く
 - `paths` を省くと、ある方の `lib` と `bin` を測る。`check` にパスを渡せば、そちらを優先する

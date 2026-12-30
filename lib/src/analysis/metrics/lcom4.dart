@@ -97,6 +97,9 @@ final class _Members {
   final _statics = <String>{};
   final _references = <String, Set<String>>{};
 
+  /// getter と setter を除くメソッド。
+  final _behaviors = <String>{};
+
   /// `final` か `var` の付いた引数はフィールドの宣言になる。
   void _addParameters(PrimaryConstructorDeclaration node) {
     for (final parameter in node.formalParameters.parameters) {
@@ -132,6 +135,7 @@ final class _Members {
     final name = _nameOf(node);
     if (node.body is EmptyFunctionBody || _dataMethods.contains(name)) return;
     _order.add(name);
+    if (!node.isGetter && !node.isSetter) _behaviors.add(name);
     _references.putIfAbsent(name, () => {}).addAll(ownReferences(node));
   }
 
@@ -142,16 +146,19 @@ final class _Members {
     return name == '-' && isUnary ? 'unary-' : name;
   }
 
+  /// データと振る舞いの両方を持つ塊だけを、1つの役割とみなす。
+  ///
+  /// 定数を返す getter や、フィールドを読むだけの getter は、分ける相手にならない。
+  bool _isResponsibility(Set<String> group) =>
+      group.any(_behaviors.contains) &&
+      group.any((name) => _fields.contains(name) || _shared.contains(name));
+
   /// 塊ごとの名前を宣言の順に並べたもの。対象外のクラスでは空。
   List<String> groups() {
-    final usesShared = _references.values.any(
-      (names) => names.any(_shared.contains),
-    );
-    if (_fields.isEmpty && !usesShared) return const [];
     final groups = _connect([
       for (final MapEntry(:key, :value) in _references.entries)
         {key, ...value.where(_order.contains)},
-    ]);
+    ]).where(_isResponsibility).toList();
     int first(Set<String> group) => _order.toList().indexWhere(group.contains);
     groups.sort((a, b) => first(a).compareTo(first(b)));
     return [
