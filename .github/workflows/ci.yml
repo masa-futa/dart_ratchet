@@ -30,10 +30,44 @@ jobs:
       - uses: dart-lang/setup-dart@cee4e449d4fea02e63936d7de06aebedcd436e91 # v1.9.0
         with:
           sdk: ${{ matrix.sdk }}
-      - run: dart pub get
+      - run: dart pub get --enforce-lockfile
       - name: 書式
         # 書式は Dart のバージョンで変わるため、stable だけで見る。
         if: matrix.sdk == 'stable'
         run: dart format --output=none --set-exit-if-changed .
       - run: dart analyze --fatal-infos
       - run: dart test
+
+  action:
+    name: Action の静的検査
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: shellcheck action/*.sh
+      - run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+
+  # この Action を、このリポジトリ自身に使う。
+  quality:
+    name: 品質チェック
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: dart-lang/setup-dart@cee4e449d4fea02e63936d7de06aebedcd436e91 # v1.9.0
+      - run: dart pub get --enforce-lockfile
+      - run: dart analyze --format=json > analyze.json || true
+      - run: dart test --file-reporter=json:tests.json || true
+      - uses: ./
+        with:
+          analyze: analyze.json
+          tests: tests.json

@@ -16,7 +16,8 @@ report=$work/report.json
 trap 'git worktree remove --force "$work/base" >/dev/null 2>&1 || true' EXIT
 
 root=$(cd "$WORKING_DIRECTORY" && pwd -P)
-prefix=$(git -C "$root" rev-parse --show-prefix)
+cd "$root"
+prefix=$(git rev-parse --show-prefix)
 
 # PR の内容を含む出力から、Actions のコマンドを実行させない。
 quietly() {

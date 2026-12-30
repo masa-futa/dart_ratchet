@@ -4,5 +4,47 @@ Dart / Flutter のコード品質を数値で測り、**悪化だけ**を CI で
 
 > 開発中です。まだ pub.dev と GitHub Marketplace には公開していません。
 
+## GitHub Action
+
+```yaml
+name: 品質チェック
+on: pull_request
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2 # 分岐元と比べるため
+      - uses: dart-lang/setup-dart@v1 # Flutter なら Flutter を入れる Action
+      - run: dart pub get
+      - run: dart analyze --format=json > analyze.json || true
+      - run: dart test --file-reporter=json:tests.json || true
+      - uses: masa-futa/dart_ratchet@main
+        with:
+          analyze: analyze.json
+          tests: tests.json
+```
+
+解析とテストの失敗は、Action がまとめて合否にします。`|| true` を付けるのはそのためです。
+
+| 入力 | 既定 | 内容 |
+| --- | --- | --- |
+| `working-directory` | `.` | 計測するパッケージの場所 |
+| `analyze` / `tests` / `arch-tests` | なし | 各ツールの出力ファイル。`working-directory` からの相対パス。省くと表に出ない |
+| `comment` | `true` | PR に要約を投稿するか |
+
+出力は `passed`(合格なら `true`)と `report`(`check` の JSON の場所)です。Dart 3.13 以上が要ります。
+
+フォークからの PR では GitHub が書き込みの権限を渡さないため、コメントは付きません。合否と、実行結果ページの要約は同じです。
+
+## 文書
+
 - 仕様: [docs/specification.md](docs/specification.md)
+- しきい値の根拠: [docs/calibration.md](docs/calibration.md)
 - 進め方とレビューの観点: [CONTRIBUTING.md](CONTRIBUTING.md)
