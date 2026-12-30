@@ -36,3 +36,19 @@
 ## symbol
 
 `f` / `C.m` / `C.m=`(setter)/ `C.unary-` / `C.new`・`C.named`(コンストラクタ)/ `extension on T.m`・`extension<T> on List<T>.m`(無名の extension)。それでも重なるときは、出現順に `#2` を付けます。重なるのは、型引数まで同じ無名の extension に同じ名前のメンバーがあるときだけです。このときは、片方を消すと別の宣言と照合されることがあります。extension に名前を付けると避けられます。
+
+## hotspots(schemaVersion 1)
+
+`dart_ratchet hotspots --format json` の出力です。`schemaVersion` は `check` とは別に数えます。
+
+| 項目 | 内容 |
+| --- | --- |
+| `tool` | CLI の名前とバージョン |
+| `files` / `excludedFiles` | 計測したファイル数 / `exclude` で外した数 |
+| `shallow` | 浅い clone で、履歴の一部しか見ていなければ `true` |
+| `since` | `--since` の日付。なければ `null` |
+| `hotspots[]` | 得点の高い順。同点はパスの順。`--top` の件数まで |
+| `hotspots[].file` | ルートからの相対パス |
+| `hotspots[].changes` | 変更回数 |
+| `hotspots[].complexity` | ファイル内の循環的複雑度の合計 |
+| `hotspots[].score` | `changes` × `complexity` |

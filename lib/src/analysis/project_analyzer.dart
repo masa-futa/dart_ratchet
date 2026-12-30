@@ -33,10 +33,13 @@ final class AnalysisResult {
 }
 
 /// [paths] の Dart ファイルを測る。[root] と [paths] は絶対パス。
+///
+/// [useSuppressions] が false なら除外コメントを読まず、書き損じも断らない。
 AnalysisResult analyzeProject({
   required String root,
   required List<String> paths,
   required Config config,
+  bool useSuppressions = true,
 }) {
   final excludes = [
     for (final pattern in config.exclude) Glob(pattern, context: p.posix),
@@ -60,7 +63,9 @@ AnalysisResult analyzeProject({
       content: _read(absolute, relative),
       languageVersion: versions.forDirectory(p.dirname(absolute)),
     );
-    final comments = parseSuppressions(source, knownMetrics);
+    final comments = useSuppressions
+        ? parseSuppressions(source, knownMetrics)
+        : const <SuppressionComment>[];
     suppressions.addAll([for (final c in comments) c.suppression]);
     for (final metric in allMetrics) {
       final settings = config.metrics.firstWhere(
