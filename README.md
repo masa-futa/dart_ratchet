@@ -79,7 +79,9 @@ metrics:
 | `circular-dependency` | A change makes files depend on each other in a circle, or makes such a circle larger | 71% |
 | `ignore-comment` | A file silences more diagnostics with `// ignore:` or `// ignore_for_file:` | 40% |
 
-A third one, `lcom4`, looks for classes that could be split, but most of its warnings miss the mark. [How we measured](doc/calibration.md) explains the numbers, and [Getting started](doc/getting-started.md) what each check compares with.
+`circular-dependency` [skips cases that are usually fine](doc/specification.md#27-new-circular-dependencies-circular-dependency): a new file that joins a circle, and a new circle of two files if one of them is new. The `cycles` command still lists them.
+
+A third one, `lcom4`, looks for classes that could be split, but most of its warnings miss the mark. [How we measured](doc/calibration.md) explains the numbers, and [Getting started](doc/getting-started.md#4-change-the-configuration) what each check compares with.
 
 ## GitHub Action
 
