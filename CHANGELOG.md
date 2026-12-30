@@ -1,6 +1,7 @@
 ## Unreleased
 
 - `ignore-comment` warns when more diagnostics are silenced with `// ignore:` or `// ignore_for_file:`. It is disabled by default; write `ignore-comment: true` under `metrics` in `quality.yaml` to use it
+- `circular-dependency` warns when a change adds a circular dependency or makes one larger, and shows the names that connect the files. It is disabled by default, and compares with the base commit, which the GitHub Action measures
 
 ## 0.2.0
 

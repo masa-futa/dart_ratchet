@@ -2,6 +2,7 @@ import '../model/failure.dart';
 import '../model/measurement.dart';
 import '../model/report.dart';
 import 'comments.dart';
+import 'metrics/circular_dependency.dart';
 import 'source_file.dart';
 
 /// A suppression comment and the line it applies to.
@@ -50,6 +51,12 @@ Suppression _parse(String text, String path, int line, Set<String> known) {
   }
   final metrics = match[1]!.split(',').map((m) => m.trim()).toList();
   for (final metric in metrics) {
+    if (metric == CircularDependency.id) {
+      throw RatchetException(
+        '$path:$line: $metric cannot be suppressed. '
+        'It is reported only until the change is merged',
+      );
+    }
     if (!known.contains(metric)) {
       throw RatchetException('$path:$line: unknown metric: $metric');
     }

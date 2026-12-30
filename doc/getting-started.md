@@ -74,9 +74,22 @@ metrics:
   lcom4: true
 ```
 
-`lcom4` and `ignore-comment` are disabled by default, because many of their warnings miss the mark ([measurements](calibration.md)). Turn on `ignore-comment` if your team reviews every `// ignore:`.
+Three metrics are disabled by default ([measurements](calibration.md)). Turn on the ones that matter to your project.
 
-If you have a baseline file, a metric that tracks increases reports nothing until you run `dart_ratchet baseline` again. That also accepts everything else that got worse, so do it from the main branch, in its own pull request.
+- `circular-dependency` warns when a change makes files depend on each other in a circle
+- `ignore-comment` warns when more diagnostics are silenced with `// ignore:`. Many of these are justified, so it suits teams that review every one
+- `lcom4` warns about classes that could be split. Most of its warnings miss the mark
+
+`circular-dependency` compares with the base commit, not with a baseline file. The GitHub Action does this for you. Locally, measure the base commit first:
+
+```console
+$ git worktree add --detach /tmp/base main
+$ dart_ratchet check --root /tmp/base --config quality.yaml --no-baseline --format json --output /tmp/base.json
+$ git worktree remove /tmp/base
+$ dart_ratchet check --base-report /tmp/base.json
+```
+
+If you have a baseline file, `ignore-comment` reports nothing until you run `dart_ratchet baseline` again. That also accepts everything else that got worse, so do it from the main branch, in its own pull request.
 
 The metrics and their defaults are in [section 2 of the specification](specification.md#2-metrics), and the syntax is in [section 3](specification.md#3-configuration-qualityyaml).
 

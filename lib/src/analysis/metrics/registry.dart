@@ -1,4 +1,5 @@
 import '../metric.dart';
+import 'circular_dependency.dart';
 import 'cyclomatic_complexity.dart';
 import 'function_lines.dart';
 import 'ignore_comment.dart';
@@ -18,4 +19,5 @@ const List<Metric> allMetrics = [
   ExplicitDynamic(),
   IgnoreComment(),
   Lcom4(),
+  CircularDependency(),
 ];

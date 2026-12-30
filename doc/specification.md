@@ -22,12 +22,13 @@ A value is a violation when it is over the threshold. [calibration.md](calibrati
 | `function-lines` | Size | Function | 50 | warning |
 | `parameter-count` | Size | Function | 5 | warning |
 | `lcom4` (disabled by default) | Cohesion | Class | 1 | warning |
+| `circular-dependency` (disabled by default) | Dependencies | Cycle | New or larger than at the base commit (2.7) | warning |
 | `null-assertion` | Type and null safety | File | Any increase over the reference | warning |
 | `type-cast` | Type and null safety | File | Any increase over the reference | warning |
 | `explicit-dynamic` | Type and null safety | File | Any increase over the reference | warning |
 | `ignore-comment` (disabled by default) | Silenced diagnostics | File | Any increase over the reference | warning |
 
-Change frequency (number of changes × cyclomatic complexity) does not affect the verdict. The `hotspots` command lists the top files (2.4). Neither do the dependencies between directories, which the `modules` command lists (2.5), and files that depend on each other in a circle, which the `cycles` command lists (2.6).
+Change frequency (number of changes × cyclomatic complexity) does not affect the verdict. The `hotspots` command lists the top files (2.4). Neither do the dependencies between directories, which the `modules` command lists (2.5), and the full list of files that depend on each other in a circle, which the `cycles` command shows (2.6).
 
 **Which metrics are offered.** A new metric is measured on public repositories first. It is enabled by default only if at least 70% of a sample of its warnings is worth a look. Below that, it can be offered disabled by default if a concrete use can be named and syntax alone gives a count that can be checked by hand; calibration.md then gives the measured share and when not to use it. What `dart analyze` already reports is not offered.
 
@@ -120,6 +121,22 @@ LCOM4 connects methods that use the same field and methods that call each other,
 - The scope is `paths` and `exclude` from the configuration. Suppression comments have no effect
 - The exit code is 0. It is 2 for errors, such as a configuration or syntax error
 
+### 2.7 New circular dependencies (`circular-dependency`)
+
+Compares the cycles of this commit with those of the base commit, and warns about the ones that are new or larger in a way that is [often worth a look](calibration.md#evaluating-new-circular-dependencies). A dependency and a cycle are defined as in 2.6, except that names declared only in generated parts do not count: generated files that are not committed are missing when the base commit is measured.
+
+- **When it warns**: for each cycle whose files were not all in one cycle before, if
+  1. no file in it is new, or
+  2. it shares no file with an earlier cycle and has 3 or more files
+- So a new file that joins a cycle does not warn, nor does one that connects two cycles, nor a cycle of two files if one of them is new
+- **New file**: one that was not measured at the base commit. A file that is gone and one that is new count as the same file if exactly these two share the longest ending of their paths, such as `home/view.dart`
+- **Value**: the number of files in the cycle. The value before is the largest number of them that were in one cycle, or 0 if there were none
+- **Place**: there is one finding per cycle, on line 1 of the first file, by path, whose new dependency helped to cause it. The detail is the shortest way around through that dependency, with up to 3 names for each step
+- **Reference**: always the report given with `--base-report`, never the baseline file. If there is none, or the metric was off when it was made, the metric is not judged, and the output says so. A change that is merged is not reported again
+- With paths, `check` sees only a part of the dependencies, so the metric is off and listed as disabled. `--only circular-dependency` with paths is an error
+- It cannot be suppressed: `// quality:ignore circular-dependency` is an error
+- **Limits**: those of 2.6. A new export can also connect files that the pull request does not change; no comment is posted on those, but the summary shows the finding
+
 ## 3. Configuration (`quality.yaml`)
 
 ```yaml
@@ -154,14 +171,14 @@ metrics:
 - A violation is a value over the threshold. For `null-assertion` and the other metrics that track increases, it is a value higher than the reference
 - Values are matched by metric, file and declaration name, never by line number. Files are paths relative to the root
 - The root is the first of these that applies: `--root`, the nearest ancestor that contains `quality.yaml` or a baseline, the directory where the command runs
-- The reference is the baseline file if there is one, otherwise `--base-report`. With neither, only the thresholds decide
+- The reference is the baseline file if there is one, otherwise `--base-report`. With neither, only the thresholds decide. `circular-dependency` always uses `--base-report` (2.7)
 - The baseline is `quality_baseline.json`. `dart_ratchet baseline` measures everything the configuration covers, with every metric it enables, and rewrites the file. Metrics with a threshold record only violations; metrics that track increases record every value of 1 or more. The PR diff shows when something was loosened. When rewriting, the command prints separate counts for entries that were added or loosened, improved or resolved, and excluded (gone because of a threshold, the configuration or a suppression comment)
 - If there is a baseline file and any entries are better than it, their number and how to update are shown. Entries that disappeared because of a suppression comment or similar are not included. This never fails the check
 - The statuses are as follows. `existing` does not fail the check. (b is the reference value, v is the current value)
   - Metrics with a threshold, only when v is over the threshold: `new` if there is no b or b is at or below the threshold; `worsened` if v > b; otherwise `existing`
   - Metrics that track increases: not judged without a reference. A missing b counts as 0. When v > b, the status is `new` if b is 0, otherwise `worsened`
   - A metric that was disabled when the reference was created is treated as having no reference
-- When there is a baseline, `--base-report` only supplies the "Before" values and does not change the verdict
+- When there is a baseline, `--base-report` only supplies the "Before" values and does not change the verdict, except for `circular-dependency`
 - The check fails if there is at least one `new` or `worsened` violation with severity error
 - `check --allow-empty` skips paths that do not exist and continues even if there is no file to measure. It is used to measure the base commit
 - Exit codes: 0 means passed, 1 means failed because of violations, 2 means a configuration or runtime error
@@ -187,7 +204,7 @@ metrics:
 - The results of `dart analyze`, tests and dependency rules are combined into one table
 - The only permissions are `contents: read` and `pull-requests: write`
 - The base commit is the first parent if the checkout is the merge result GitHub creates, and otherwise the commit where the branch forked. It is measured with the PR's configuration. A package that the PR has just added is treated as having 0 violations there
-- If the base commit cannot be measured, the run continues without the "Before" values when there is a baseline, and otherwise ends with exit code 2
+- If the base commit cannot be measured, the run continues without the "Before" values and without judging `circular-dependency` when there is a baseline, and otherwise ends with exit code 2
 - When one PR measures several packages, each `working-directory` gets its own summary comment
 - If the run crashes partway, the comment says that it failed, so an earlier pass is not left in place
 - If comments cannot be posted, as with PRs from forks, that does not fail the run. The same summary appears on the run's summary page

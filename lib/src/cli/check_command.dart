@@ -3,17 +3,24 @@ import 'dart:io';
 import 'package:args/command_runner.dart';
 import 'package:path/path.dart' as p;
 
+import '../analysis/metrics/circular_dependency.dart';
+import '../analysis/packages.dart';
 import '../analysis/project_analyzer.dart';
+import '../analysis/structure.dart';
 import '../baseline/baseline.dart';
 import '../baseline/progress.dart';
 import '../baseline/reference.dart';
 import '../config/config.dart';
 import '../evaluate/evaluate.dart';
+import '../model/cycles.dart';
+import '../model/dependency_growth.dart';
 import '../model/failure.dart';
+import '../model/file_structure.dart';
 import '../model/measurement.dart';
 import '../model/metric_descriptor.dart';
 import '../model/report.dart';
 import '../render/text.dart';
+import 'growth.dart';
 import 'output_options.dart';
 import 'project_options.dart';
 import 'root.dart';
@@ -69,9 +76,14 @@ final class CheckCommand extends Command<int> {
   int run() {
     final args = argResults!;
     final project = Project.load(args, cwd: cwd);
-    final config = selectMetrics(project.config, args);
+    final config = _withoutGrowthIfPartial(selectMetrics(project.config, args));
     final baseline = _readBaseline(project.root);
-    final before = _readBaseReport();
+    final baseReport = _readBaseReport();
+    final before = baseReport == null ? null : Reference.fromReport(baseReport);
+    final growth = config.metrics.firstWhere(
+      (m) => m.descriptor.id == CircularDependency.id,
+    );
+    final structures = <FileStructure>[];
     final allowEmpty = args.flag('allow-empty');
     final result = analyzeProject(
       root: project.root,
@@ -80,7 +92,20 @@ final class CheckCommand extends Command<int> {
           : [for (final path in args.rest) p.normalize(p.join(cwd, path))],
       config: config,
       allowEmpty: allowEmpty,
+      onSource: growth.enabled
+          ? (source) => structures.add(readStructure(source))
+          : null,
     );
+    // Names from generated parts are left out, because files that are not
+    // committed are missing when the base commit is measured.
+    final uses = collectUses(
+      structures,
+      findPackage: Packages(project.root, result.files).find,
+    );
+    final dependencies = growth.enabled
+        ? dependenciesOf(uses, structures)
+        : null;
+    final baseDependencies = baseReport?.dependencies;
     final measurements = _withBefore(result.measurements, config, before);
     final report = Report(
       files: result.files.length,
@@ -94,12 +119,24 @@ final class CheckCommand extends Command<int> {
       suppressed: result.suppressed,
       metrics: [for (final m in config.metrics) m.info],
       suppressions: result.suppressions,
-      findings: evaluate(
-        config: config,
-        measurements: measurements,
-        baseline: baseline ?? before,
-      ),
+      findings: [
+        ...evaluate(
+          config: config,
+          measurements: measurements,
+          baseline: baseline ?? before,
+        ),
+        if (dependencies != null && baseDependencies != null)
+          ...growthFindings(
+            metric: CircularDependency.id,
+            severity: growth.severity,
+            base: baseDependencies,
+            now: dependencies,
+            uses: uses,
+          ),
+      ]..sort((a, b) => Measurement.compare(a.measurement, b.measurement)),
       measurements: measurements,
+      dependencies: dependencies,
+      isGrowthJudged: baseDependencies != null,
     );
     writeResult(
       text: () => renderText(report),
@@ -129,16 +166,28 @@ final class CheckCommand extends Command<int> {
     ).reference;
   }
 
-  Reference? _readBaseReport() {
+  /// With paths, only a part of the dependencies is visible.
+  Config _withoutGrowthIfPartial(Config config) {
+    if (argResults!.rest.isEmpty) return config;
+    if (argResults!.multiOption('only').contains(CircularDependency.id)) {
+      usageException(
+        '${CircularDependency.id} takes no paths. '
+        'Set the scope with "paths" in the config.',
+      );
+    }
+    return config.withEnabled(
+      (m) => m.enabled && m.descriptor.id != CircularDependency.id,
+    );
+  }
+
+  Report? _readBaseReport() {
     final path = argResults!.option('base-report');
     if (path == null) return null;
     final file = File(p.join(cwd, path));
     if (!file.existsSync()) {
       throw RatchetException('base report $path does not exist');
     }
-    return Reference.fromReport(
-      Report.parse(file.readAsStringSync(), name: path),
-    );
+    return Report.parse(file.readAsStringSync(), name: path);
   }
 }
 

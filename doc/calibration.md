@@ -135,7 +135,7 @@ Before building the `cycles` command, we looked for cycles in the same 6 reposit
 | Between files | 21 | 20 | 11 (55%) |
 | Between directories | 21 | 19 | 5 (26%) |
 
-- **Only a list, no warning.** 55% is below the 70% we required for LCOM4
+- **Only a list, no warning.** 55% is below the 70% we required for LCOM4. New cycles are [a different question](#evaluating-new-circular-dependencies)
 - **Only files.** 4 of the 5 directory cycles worth breaking show the same problem as a file cycle. Most of the others come from a directory that holds the entry point next to shared files
 - **No advice on what to remove.** Proposing the fewest imports was right for only 2 of the 11 file cycles. Usually one small declaration has to move, and then the import in the other direction goes away. So `cycles` shows the names in every direction
 - **Size does not help to choose.** 6 of 13 cycles of two files were worth breaking, and 5 of 7 larger ones. The numbers are too small for a limit
@@ -220,5 +220,95 @@ Rows without a mark were fine as they were.
 | 18 | [licenses.dart](https://github.com/VeryGoodOpenSource/very_good_cli/commit/f1d19377a0) | VeryGoodOpenSource/very_good_cli | **Worth a look**: an unused field in new code |
 | 19 | [override_with_value.dart](https://github.com/rrousselGit/riverpod/commit/5bf55e19a4) | rrousselGit/riverpod | an internal method, following the pattern of the file |
 | 20 | [riverpod_annotation.dart](https://github.com/rrousselGit/riverpod/commit/06aeaf0b71) | rrousselGit/riverpod | the annotation package has to export it for generated code |
+
+</details>
+
+## Evaluating new circular dependencies
+
+`circular-dependency` compares the cycles of a change with those before it. We went through the history of the same 6 repositories and computed the cycles after each commit on the main branch that changed a Dart file or a `pubspec.yaml`.
+
+| Repository | Commits | Added or enlarged a cycle | Would warn |
+| --- | --- | --- | --- |
+| masa-futa/scenario_patrol | 45 | 6 | 1 |
+| masa-futa/flutter_boiler_template | 12 | 0 | 0 |
+| VeryGoodOpenSource/very_good_cli | 604 | 11 | 1 |
+| felangel/bloc | 1271 | 13 | 3 |
+| rrousselGit/riverpod | 1278 | 23 | 13 |
+| flutter/samples | 1118 | 20 | 13 |
+| Total | 4328 | 73 (1.7%) | 31 (0.7%) |
+
+An AI reviewer read 20 changes that added or enlarged a cycle, chosen at random with a fixed number per repository, and decided whether a warning was worth a look. 8 (40%) were. Most of the others were files that belong together, or one more file in an accepted pattern such as a registry and its items.
+
+The answers suggested a condition: warn only if no new file is involved, or if a new cycle has 3 or more files. Because it was chosen after seeing them, we tried it on 20 other changes that meet it. We mixed in 6 that do not, and did not tell the reviewer about the condition.
+
+| | Worth a look |
+| --- | --- |
+| 20 new changes that meet the condition | 15 (75%) |
+| 6 new changes that do not | 0 |
+
+- **Disabled by default for now.** 75% is over the 70% we require, but only just: 7 of the 15 were close calls, and 18 of the 20 come from riverpod and flutter/samples
+- **What it finds.** Nearly always one small declaration in the wrong file, such as a constant, a typedef or a helper. The clearest case was one constant in scenario_patrol that made a cycle grow from 8 files to 41
+- **What it misses.** 2 of the 19 judged changes that do not meet the condition were worth a look
+- **Wrong dependencies.** 3 of the 5 that missed the mark do not exist: a common name such as `value` was taken for a member of an extension. We tried to ignore names that a type also has as a member, but that removed more real dependencies than wrong ones
+
+The implementation finds every cycle that met the condition in this measurement, and 3 more: in 2 a part became a library, which the measurement took for a new file, and in 1 the files were moved and copied at once.
+
+<details><summary>The 20 changes that led to the condition</summary>
+
+| | Commit | Repository | Files | Meets the condition | Judgment |
+| --- | --- | --- | --- | --- | --- |
+| 1 | [c67fdad1](https://github.com/rrousselGit/riverpod/commit/c67fdad114) | rrousselGit/riverpod | 2 | No | **Worth a look**: a class in a template file, needed by the model |
+| 2 | [38afa364](https://github.com/masa-futa/scenario_patrol/commit/38afa364d3) | masa-futa/scenario_patrol | 2 | No | a type and its variant |
+| 3 | [057728c5](https://github.com/flutter/samples/commit/057728c5d2) | flutter/samples | 9 | Yes | **Worth a look**: shared base classes beside the list of all pages |
+| 4 | [04fff9dc](https://github.com/rrousselGit/riverpod/commit/04fff9dc7b) | rrousselGit/riverpod | 2 | No | a provider and its builders |
+| 5 | [06c821ce](https://github.com/felangel/bloc/commit/06c821cebf) | felangel/bloc | 7 | No | one more rule in the registry |
+| 6 | [fa7cc01e](https://github.com/felangel/bloc/commit/fa7cc01edc) | felangel/bloc | 3 | No | a base class and its observer |
+| 7 | [e01a1277](https://github.com/VeryGoodOpenSource/very_good_cli/commit/e01a127758) | VeryGoodOpenSource/very_good_cli | 6 | No | **Worth a look**: one constant in the command runner |
+| 8 | [1a94dc60](https://github.com/VeryGoodOpenSource/very_good_cli/commit/1a94dc60c1) | VeryGoodOpenSource/very_good_cli | 8 | No | one more command, same cause as an earlier one |
+| 9 | [9f1e0a9b](https://github.com/felangel/bloc/commit/9f1e0a9bbe) | felangel/bloc | 2 | No | generated localization code |
+| 10 | [ae3c4e3c](https://github.com/flutter/samples/commit/ae3c4e3c47) | flutter/samples | 2 | No | a two-way data model |
+| 11 | [3dd582e7](https://github.com/rrousselGit/riverpod/commit/3dd582e7cb) | rrousselGit/riverpod | 4 | Yes | **Worth a look**: a mixin for the core declared above it |
+| 12 | [68557648](https://github.com/rrousselGit/riverpod/commit/6855764861) | rrousselGit/riverpod | 3 | Yes | **Worth a look**: an exception and helpers beside the visitor |
+| 13 | [3fe927cb](https://github.com/flutter/samples/commit/3fe927cb29) | flutter/samples | 2 | No | a renderer and its config |
+| 14 | [a16873f9](https://github.com/rrousselGit/riverpod/commit/a16873f97a) | rrousselGit/riverpod | 3 | Yes | moving it would expose private names |
+| 15 | [bcce97c7](https://github.com/masa-futa/scenario_patrol/commit/bcce97c726) | masa-futa/scenario_patrol | 42 | No | one more step in the registry |
+| 16 | [e24fef3a](https://github.com/flutter/samples/commit/e24fef3af5) | flutter/samples | 2 | No | a widget and its theme |
+| 17 | [db9cbb22](https://github.com/felangel/bloc/commit/db9cbb225b) | felangel/bloc | 2 | Yes | **Worth a look**: a function that belongs in the other file |
+| 18 | [7a071898](https://github.com/masa-futa/scenario_patrol/commit/7a07189886) | masa-futa/scenario_patrol | 41 | Yes | **Worth a look**: one constant, 8 files to 41 |
+| 19 | [db94e92a](https://github.com/flutter/samples/commit/db94e92a26) | flutter/samples | 4 | Yes | **Worth a look**: app state declared beside the app widget |
+| 20 | [0a8bef5b](https://github.com/VeryGoodOpenSource/very_good_cli/commit/0a8bef5b12) | VeryGoodOpenSource/very_good_cli | 11 | No | one more command, same cause as an earlier one |
+
+</details>
+
+<details><summary>The 26 changes that tested it</summary>
+
+| | Commit | Repository | Files | Meets the condition | Judgment |
+| --- | --- | --- | --- | --- | --- |
+| 1 | [d7e691cd](https://github.com/rrousselGit/riverpod/commit/d7e691cd6c) | rrousselGit/riverpod | 6 | Yes | not a real dependency (`value`) |
+| 2 | [2a0d22a6](https://github.com/rrousselGit/riverpod/commit/2a0d22a6a9) | rrousselGit/riverpod | 3 | Yes | **Worth a look**: an extension for the framework beside a type |
+| 3 | [aa391d69](https://github.com/VeryGoodOpenSource/very_good_cli/commit/aa391d692d) | VeryGoodOpenSource/very_good_cli | 7 | No | one more command, same cause as an earlier one |
+| 4 | [4e8ad8c9](https://github.com/rrousselGit/riverpod/commit/4e8ad8c957) | rrousselGit/riverpod | 3 | No | a provider and its base |
+| 5 | [7a0a4b63](https://github.com/rrousselGit/riverpod/commit/7a0a4b63ee) | rrousselGit/riverpod | 2 | No | one recursive model |
+| 6 | [9c02a0fa](https://github.com/flutter/samples/commit/9c02a0fa09) | flutter/samples | 13 | Yes | models and their serializers |
+| 7 | [fc66736c](https://github.com/rrousselGit/riverpod/commit/fc66736c54) | rrousselGit/riverpod | 9 | Yes | **Worth a look**: a devtools class in the file of one provider |
+| 8 | [a9366980](https://github.com/VeryGoodOpenSource/very_good_cli/commit/a936698056) | VeryGoodOpenSource/very_good_cli | 2 | Yes | **Worth a look**: one constant in the command runner |
+| 9 | [be529068](https://github.com/flutter/samples/commit/be52906894) | flutter/samples | 4 | Yes | **Worth a look**: a widget reads globals from the entry point |
+| 10 | [317d459a](https://github.com/flutter/samples/commit/317d459a58) | flutter/samples | 45 | Yes | part of a bulk update |
+| 11 | [c00e838c](https://github.com/flutter/samples/commit/c00e838c51) | flutter/samples | 3 | Yes | **Worth a look**: an enum for the state beside a widget |
+| 12 | [395ae8c0](https://github.com/flutter/samples/commit/395ae8c0bb) | flutter/samples | 8 | Yes | **Worth a look**: app state declared beside the root widget |
+| 13 | [62155cc9](https://github.com/rrousselGit/riverpod/commit/62155cc929) | rrousselGit/riverpod | 4 | Yes | **Worth a look**: the base class checks for one subclass |
+| 14 | [265f06fa](https://github.com/felangel/bloc/commit/265f06fa3d) | felangel/bloc | 6 | Yes | **Worth a look**: the list of rules beside what every rule needs |
+| 15 | [ef1f2c66](https://github.com/rrousselGit/riverpod/commit/ef1f2c665b) | rrousselGit/riverpod | 2 | Yes | not a real dependency (`value`) |
+| 16 | [6673acc6](https://github.com/flutter/samples/commit/6673acc6d7) | flutter/samples | 11 | Yes | **Worth a look**: shared items in the file of the home page |
+| 17 | [6d09adec](https://github.com/masa-futa/scenario_patrol/commit/6d09adecf6) | masa-futa/scenario_patrol | 43 | No | one more step in the registry |
+| 18 | [072e84c8](https://github.com/masa-futa/scenario_patrol/commit/072e84c889) | masa-futa/scenario_patrol | 50 | No | one more step in the registry |
+| 19 | [264d697c](https://github.com/flutter/samples/commit/264d697c61) | flutter/samples | 11 | Yes | **Worth a look**: a generic container now builds its pages |
+| 20 | [a87e6a98](https://github.com/rrousselGit/riverpod/commit/a87e6a98b0) | rrousselGit/riverpod | 2 | Yes | **Worth a look**: one typedef |
+| 21 | [abb325b6](https://github.com/rrousselGit/riverpod/commit/abb325b654) | rrousselGit/riverpod | 2 | No | a provider and its builders |
+| 22 | [991be0cd](https://github.com/rrousselGit/riverpod/commit/991be0cdab) | rrousselGit/riverpod | 4 | Yes | **Worth a look**: one typedef |
+| 23 | [aec29f86](https://github.com/flutter/samples/commit/aec29f869b) | flutter/samples | 17 | Yes | **Worth a look**: one typedef, 17 files |
+| 24 | [979a48e6](https://github.com/rrousselGit/riverpod/commit/979a48e602) | rrousselGit/riverpod | 2 | Yes | **Worth a look**: a helper in one of two siblings |
+| 25 | [6ce875ae](https://github.com/rrousselGit/riverpod/commit/6ce875ae62) | rrousselGit/riverpod | 3 | Yes | not a real dependency (`overrideWithProvider`) |
+| 26 | [847e8906](https://github.com/rrousselGit/riverpod/commit/847e89069e) | rrousselGit/riverpod | 10 | Yes | **Worth a look**: settings and a theme in a view |
 
 </details>

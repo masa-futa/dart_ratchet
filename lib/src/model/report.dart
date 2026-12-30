@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../version.dart';
+import 'dependency_growth.dart';
 import 'json.dart';
 import 'measurement.dart';
 import 'metric_descriptor.dart';
@@ -81,6 +82,8 @@ final class Report {
     required this.suppressions,
     required this.findings,
     required this.measurements,
+    this.dependencies,
+    this.isGrowthJudged = false,
     this.toolVersion = packageVersion,
   });
 
@@ -136,6 +139,19 @@ final class Report {
       measurements: [
         for (final m in jsonMaps(json['measurements'])) _measurementFromJson(m),
       ],
+      dependencies: switch (json['dependencies']) {
+        final Map<String, Object?> dependencies => {
+          for (final MapEntry(:key, :value)
+              in (dependencies['files']! as Map<String, Object?>).entries)
+            key: jsonList<String>(value),
+        },
+        _ => null,
+      },
+      isGrowthJudged: switch (json['dependencies']) {
+        final Map<String, Object?> dependencies =>
+          dependencies['compared']! as bool,
+        _ => false,
+      },
     );
   }
 
@@ -152,6 +168,15 @@ final class Report {
   final List<Suppression> suppressions;
   final List<Finding> findings;
   final List<Measurement> measurements;
+
+  /// The files each file uses. Null unless `circular-dependency` is enabled.
+  final Dependencies? dependencies;
+
+  /// Whether [dependencies] were compared with those of the base commit.
+  final bool isGrowthJudged;
+
+  /// Whether `circular-dependency` is enabled but had nothing to compare with.
+  bool get isGrowthUnjudged => dependencies != null && !isGrowthJudged;
 
   int get errors => _count(Severity.error);
   int get warnings => _count(Severity.warning);
@@ -209,6 +234,8 @@ final class Report {
         },
     ],
     'measurements': [for (final m in measurements) _measurementToJson(m)],
+    if (dependencies case final files?)
+      'dependencies': {'compared': isGrowthJudged, 'files': files},
   };
 }
 
