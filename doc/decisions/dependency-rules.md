@@ -36,7 +36,7 @@ Reconsider when one of these is needed: comments on the import at fault, an exac
 
 `arch_guard` did best, but its repository dates from July 2026 and has one maintainer. Treat it as an example, not a requirement.
 
-Layer rules are checked only if `arch_guard.yaml` defines them. Without that file the test passes, even with `strict: true`.
+Layer rules are checked only if `arch_guard.yaml` defines them. Without that file only cycles are checked, and layer violations pass, even with `strict: true`.
 
 ```yaml
 # arch_guard.yaml
