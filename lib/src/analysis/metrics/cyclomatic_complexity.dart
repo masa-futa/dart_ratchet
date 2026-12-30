@@ -7,14 +7,14 @@ import '../function_unit.dart';
 import '../source_file.dart';
 import 'function_metric.dart';
 
-/// 循環的複雑度。
+/// Cyclomatic complexity.
 final class CyclomaticComplexity extends FunctionMetric {
   const CyclomaticComplexity();
 
   @override
   MetricDescriptor get descriptor => const MetricDescriptor(
     id: 'cyclomatic-complexity',
-    label: '循環的複雑度',
+    label: 'Cyclomatic complexity',
     kind: MetricKind.threshold,
     severity: Severity.error,
     threshold: 15,
@@ -66,7 +66,7 @@ final class _BranchCounter extends RecursiveAstVisitor<void> {
   @override
   void visitConditionalExpression(ConditionalExpression node) => _branch(node);
 
-  /// Dart 2 の文法での `case`。
+  /// A `case` in the Dart 2 grammar.
   @override
   void visitSwitchCase(SwitchCase node) => _branch(node);
 
@@ -78,7 +78,7 @@ final class _BranchCounter extends RecursiveAstVisitor<void> {
   void visitSwitchExpressionCase(SwitchExpressionCase node) =>
       _case(node, node.guardedPattern);
 
-  /// 型も `when` もない `_` は `default` と同じ。
+  /// A `_` with neither a type nor `when` is the same as `default`.
   void _case(AstNode node, GuardedPattern guarded) {
     final pattern = guarded.pattern;
     final isDefault =

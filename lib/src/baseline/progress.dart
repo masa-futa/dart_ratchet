@@ -1,7 +1,7 @@
 import '../model/measurement.dart';
 import 'reference.dart';
 
-/// 今回の計測のうち、基準と比べるのに要るもの。
+/// The parts of this run that are needed to compare it with the baseline.
 final class CurrentState {
   const CurrentState({
     required this.metrics,
@@ -10,24 +10,27 @@ final class CurrentState {
     required this.isOutOfScope,
   });
 
-  /// 有効な指標。
+  /// Metrics that are enabled.
   final Set<String> metrics;
   final Map<MeasurementKey, int> values;
 
-  /// 除外コメントが効いたもの。値が下がっても、直したとはみなさない。
+  /// Affected by a suppression comment. A lower value here does not count as a
+  /// fix.
   final Set<MeasurementKey> suppressed;
 
-  /// ファイルがあるのに測っていない。
+  /// Whether the file exists but was not measured.
   final bool Function(String file) isOutOfScope;
 }
 
-/// 基準の項目の変化の件数。
+/// How many baseline entries changed, by kind.
 typedef Progress = ({int loosened, int improved, int dropped});
 
-/// [baseline] の各項目を今の値と比べる。
+/// Compares each entry in [baseline] with its current value.
 ///
-/// `dropped` は、値が下がったのではなく測る対象から外れた項目。
-/// 新しい基準の [next] を渡すと、増えた項目と、しきい値を緩めて消えた項目も数える。
+/// `dropped` counts entries that are no longer measured, as opposed to entries
+/// whose value went down. Pass the new baseline as [next] to also count entries
+/// that were added, and entries that disappeared because a threshold was
+/// loosened.
 Progress compareProgress(
   Reference baseline,
   CurrentState current, {

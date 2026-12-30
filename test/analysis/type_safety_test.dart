@@ -14,7 +14,7 @@ void main() {
     return m.occurrences;
   }
 
-  test('! は後置と null-assert パターンだけ', () {
+  test('! counts only as a postfix or a null-assert pattern', () {
     expect(
       lines(const NullAssertion(), '''
 void f(int? a, bool b) {
@@ -31,7 +31,7 @@ void f(int? a, bool b) {
     );
   });
 
-  test('as は式と cast パターンだけ', () {
+  test('as counts only in expressions and cast patterns', () {
     expect(
       lines(const TypeCast(), '''
 import 'a.dart' as a;
@@ -44,7 +44,7 @@ void f(Object x) {
     );
   });
 
-  test('dynamic は書かれた型だけ', () {
+  test('dynamic counts only as a written type', () {
     expect(
       lines(const ExplicitDynamic(), '''
 core.dynamic a;
@@ -56,7 +56,7 @@ List<List<dynamic>> d(dynamic x) => [];
     );
   });
 
-  test('出現がなければ計測値を出さない', () {
+  test('yields no measurement if there are no occurrences', () {
     expect(lines(const NullAssertion(), 'void f() {}'), isNull);
   });
 }

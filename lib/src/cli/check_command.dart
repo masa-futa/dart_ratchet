@@ -23,24 +23,39 @@ final class CheckCommand extends Command<int> {
     addProjectOptions(argParser);
     addMetricOptions(argParser);
     argParser
-      ..addOption('baseline', help: '基準のファイル。省くとルートの $baselineFileName。')
-      ..addFlag('no-baseline', negatable: false, help: '基準のファイルを使わない。')
+      ..addOption(
+        'baseline',
+        help: 'Baseline file. Defaults to $baselineFileName in the root.',
+      )
+      ..addFlag(
+        'no-baseline',
+        negatable: false,
+        help: 'Do not use a baseline file.',
+      )
       ..addOption(
         'base-report',
-        help: '分岐元の check の JSON。「変更前」に使い、基準のファイルがなければ判定にも使う。',
+        help:
+            'JSON from running check on the base commit. Provides the "Before" '
+            'values, and also the reference if there is no baseline file.',
       )
       ..addFlag(
         'allow-empty',
         negatable: false,
-        help: 'ないパスを飛ばし、計測するファイルがなくても続ける(分岐元の計測用)。',
+        help:
+            'Skip missing paths, and continue even if there are no files to '
+            'measure. Meant for measuring the base commit.',
       )
       ..addOption(
         'format',
         allowed: ['text', 'json'],
         defaultsTo: 'text',
-        help: '出力の形式。',
+        help: 'Output format.',
       )
-      ..addOption('output', abbr: 'o', help: '結果を書くファイル。省くと標準出力。');
+      ..addOption(
+        'output',
+        abbr: 'o',
+        help: 'File to write the result to. Defaults to stdout.',
+      );
   }
 
   final StringSink out;
@@ -50,7 +65,8 @@ final class CheckCommand extends Command<int> {
   String get name => 'check';
 
   @override
-  String get description => 'コード品質を測り、違反があれば終了コード 1 を返します。';
+  String get description =>
+      'Measure code quality. Exits with code 1 if there are violations.';
 
   @override
   String get invocation => 'dart_ratchet check [paths]';
@@ -112,14 +128,14 @@ final class CheckCommand extends Command<int> {
     final explicit = argResults!.option('baseline');
     if (argResults!.flag('no-baseline')) {
       if (explicit == null) return null;
-      usageException('--baseline と --no-baseline は同時に使えません');
+      usageException('--baseline and --no-baseline cannot be used together.');
     }
     final file = File(
       explicit == null ? p.join(root, baselineFileName) : p.join(cwd, explicit),
     );
     if (!file.existsSync()) {
       if (explicit == null) return null;
-      throw RatchetException('基準のファイル $explicit がありません');
+      throw RatchetException('baseline file $explicit does not exist');
     }
     return Baseline.parse(
       file.readAsStringSync(),
@@ -132,7 +148,7 @@ final class CheckCommand extends Command<int> {
     if (path == null) return null;
     final file = File(p.join(cwd, path));
     if (!file.existsSync()) {
-      throw RatchetException('分岐元の結果 $path がありません');
+      throw RatchetException('base report $path does not exist');
     }
     return Reference.fromReport(
       Report.parse(file.readAsStringSync(), name: path),
@@ -140,7 +156,8 @@ final class CheckCommand extends Command<int> {
   }
 }
 
-/// 「変更前」の値を入れる。出現を数える指標は、分岐元に記録がなければ 0。
+/// Fills in the "Before" values. For metrics that count occurrences, a missing
+/// entry at the base commit means 0.
 List<Measurement> _withBefore(
   List<Measurement> measurements,
   Config config,

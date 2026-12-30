@@ -6,7 +6,7 @@ import 'max_nesting.dart';
 import 'parameter_count.dart';
 import 'type_safety.dart';
 
-/// すべての指標。この順で出力する。
+/// Every metric, in output order.
 const List<Metric> allMetrics = [
   CyclomaticComplexity(),
   MaxNesting(),

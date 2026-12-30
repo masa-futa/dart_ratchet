@@ -5,23 +5,23 @@ import '../model/measurement.dart';
 import '../model/report.dart';
 import 'source_file.dart';
 
-/// 除外コメントと、それが効く行。
+/// A suppression comment and the line it applies to.
 final class SuppressionComment {
   const SuppressionComment(this.suppression, this.targetLine);
 
   final Suppression suppression;
 
-  /// 後ろにコードがなければ null。
+  /// Null if no code follows.
   final int? targetLine;
 }
 
-/// 書き損じも見つけて、黙って無視しないようにする。
+/// Also matches malformed comments, so that they are not silently ignored.
 final _start = RegExp(r'(?:^|//|/\*)\s*quality\s*:\s*ignore');
 final _format = RegExp(
   r'^//\s*quality:ignore\s+([\w-]+(?:\s*,\s*[\w-]+)*)\s+--\s+(\S.*)$',
 );
 
-/// `// quality:ignore <指標> -- <理由>` を出現順に集める。
+/// Collects `// quality:ignore <metric> -- <reason>` in order of appearance.
 List<SuppressionComment> parseSuppressions(
   SourceFile file,
   Set<String> knownMetrics,
@@ -49,7 +49,8 @@ List<SuppressionComment> parseSuppressions(
   return found;
 }
 
-/// 同じ行の前にコードがあればその行、なければ次のコード([next])の行。
+/// The line of the comment if there is code before it, otherwise the line of
+/// the next code ([next]).
 int? _targetLine(SourceFile file, Token next, int commentLine) {
   final previous = next.previous;
   if (previous != null &&
@@ -64,13 +65,14 @@ Suppression _parse(String text, String path, int line, Set<String> known) {
   final match = _format.firstMatch(text);
   if (match == null) {
     throw RatchetException(
-      '$path:$line: 除外コメントは「// quality:ignore 指標 -- 理由」の形で書いてください',
+      '$path:$line: a suppression comment must have the form '
+      '"// quality:ignore <metric> -- <reason>"',
     );
   }
   final metrics = match[1]!.split(',').map((m) => m.trim()).toList();
   for (final metric in metrics) {
     if (!known.contains(metric)) {
-      throw RatchetException('$path:$line: 知らない指標です: $metric');
+      throw RatchetException('$path:$line: unknown metric: $metric');
     }
   }
   return Suppression(
@@ -81,7 +83,8 @@ Suppression _parse(String text, String path, int line, Set<String> known) {
   );
 }
 
-/// [lines] を対象とする除外を当て、残った計測値と外した件数を返す。
+/// Applies the suppressions for [lines]. Returns what is left of the
+/// measurement and how many were suppressed.
 (Measurement?, int) applySuppressions(Measurement m, Set<int> lines) {
   if (m.occurrences.isEmpty) {
     final hit = lines.any((line) => m.startLine <= line && line <= m.line);

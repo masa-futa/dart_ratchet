@@ -5,7 +5,7 @@ import '../model/json.dart';
 import 'problem.dart';
 import 'root_paths.dart';
 
-/// `dart analyze --format=json` の結果。
+/// The result of `dart analyze --format=json`.
 final class AnalyzeResult {
   const AnalyzeResult({
     required this.errors,
@@ -16,7 +16,7 @@ final class AnalyzeResult {
   final List<Problem> errors;
   final List<Problem> warnings;
 
-  /// `dart analyze` の既定と同じく、失敗にしない。
+  /// Not a failure, as in `dart analyze` by default.
   final int infos;
 
   bool get passed => errors.isEmpty && warnings.isEmpty;
@@ -28,7 +28,9 @@ AnalyzeResult parseAnalyzeOutput(String source, RootPaths paths) =>
 AnalyzeResult _parse(String source, RootPaths paths) {
   final json = jsonDecode(source) as Map<String, Object?>;
   if (json['version'] != 1) {
-    throw RatchetException('version ${json['version']} は読めません(対応: 1)');
+    throw RatchetException(
+      'cannot read version ${json['version']} (supported: 1)',
+    );
   }
   final bySeverity = <String, List<Problem>>{
     'ERROR': [],
@@ -39,7 +41,7 @@ AnalyzeResult _parse(String source, RootPaths paths) {
     final severity = diagnostic['severity']! as String;
     final problems = bySeverity[severity];
     if (problems == null) {
-      throw RatchetException('知らない severity です: $severity');
+      throw RatchetException('unknown severity: $severity');
     }
     problems.add(_problem(diagnostic, paths));
   }

@@ -8,10 +8,12 @@ import '../baseline/baseline.dart';
 import '../baseline/progress.dart';
 import '../baseline/reference.dart';
 import 'project_options.dart';
+import '../render/plural.dart';
 import 'root.dart';
 import 'runner.dart';
 
-/// 一部だけを測ると残りの基準が消えるため、パスと指標の絞り込みは受け取らない。
+/// Takes no paths and no metric filters, because measuring only a part would
+/// erase the rest of the baseline.
 final class BaselineCommand extends Command<int> {
   BaselineCommand({required this.out, required this.cwd}) {
     addProjectOptions(argParser);
@@ -24,7 +26,9 @@ final class BaselineCommand extends Command<int> {
   String get name => 'baseline';
 
   @override
-  String get description => '今の違反を $baselineFileName に記録し、以後は悪化だけを失敗にします。';
+  String get description =>
+      'Record the current violations in $baselineFileName, '
+      'so that later checks fail only on regressions.';
 
   @override
   String get invocation => 'dart_ratchet baseline';
@@ -36,7 +40,9 @@ final class BaselineCommand extends Command<int> {
   int run() {
     final args = argResults!;
     if (args.rest.isNotEmpty) {
-      usageException('baseline はパスを受け取りません。範囲は設定の paths で決めてください');
+      usageException(
+        'baseline takes no paths. Set the scope with "paths" in the config.',
+      );
     }
     final project = Project.load(args, cwd: cwd);
     final result = analyzeProject(
@@ -58,10 +64,13 @@ final class BaselineCommand extends Command<int> {
       next: baseline.reference,
     );
     file.writeAsStringSync(baseline.encode());
+    final entries = baseline.reference.values.length;
     out.writeln(
-      '$baselineFileName に ${baseline.reference.values.length}件を記録しました'
-      '(追加・緩和 ${change.loosened}件、改善・解消 ${change.improved}件、'
-      '対象外になったもの ${change.dropped}件)',
+      'Recorded ${counted(entries, 'entry', plural: 'entries')} '
+      'in $baselineFileName '
+      '(${change.loosened} added or loosened, '
+      '${change.improved} improved or resolved, '
+      '${change.dropped} now excluded)',
     );
     return ExitCodes.passed;
   }

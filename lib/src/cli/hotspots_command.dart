@@ -13,24 +13,30 @@ import '../render/printable.dart';
 import 'project_options.dart';
 import 'runner.dart';
 
-/// 調べるための表示なので、結果にかかわらず合格の終了コードを返す。
+/// Only shows information, so it exits with the passed code whatever it finds.
 final class HotspotsCommand extends Command<int> {
   HotspotsCommand({required this.out, required this.err, required this.cwd}) {
     addProjectOptions(argParser);
     argParser
-      ..addOption('top', defaultsTo: '10', help: '表示する件数。')
+      ..addOption('top', defaultsTo: '10', help: 'Number of files to show.')
       ..addOption(
         'since',
         valueHelp: 'YYYY-MM-DD',
-        help: 'この日(UTC)以降のコミットだけを数える。省くと全履歴。',
+        help:
+            'Count only commits made on or after this date (UTC). '
+            'Defaults to all history.',
       )
       ..addOption(
         'format',
         allowed: ['text', 'json'],
         defaultsTo: 'text',
-        help: '出力の形式。',
+        help: 'Output format.',
       )
-      ..addOption('output', abbr: 'o', help: '結果を書くファイル。省くと標準出力。');
+      ..addOption(
+        'output',
+        abbr: 'o',
+        help: 'File to write the result to. Defaults to stdout.',
+      );
   }
 
   final StringSink out;
@@ -41,7 +47,7 @@ final class HotspotsCommand extends Command<int> {
   String get name => 'hotspots';
 
   @override
-  String get description => 'よく変わり、複雑なファイルの上位を表示します。';
+  String get description => 'Show the complex files that change most often.';
 
   @override
   String get invocation => 'dart_ratchet hotspots';
@@ -53,7 +59,9 @@ final class HotspotsCommand extends Command<int> {
   int run() {
     final args = argResults!;
     if (args.rest.isNotEmpty) {
-      usageException('hotspots はパスを受け取りません。範囲は設定の paths で決めてください');
+      usageException(
+        'hotspots takes no paths. Set the scope with "paths" in the config.',
+      );
     }
     final top = _parseTop(args.option('top')!);
     final since = _parseSince(args.option('since'));
@@ -61,8 +69,8 @@ final class HotspotsCommand extends Command<int> {
     final history = readHistory(project.root, since: since);
     if (history.isShallow) {
       err.writeln(
-        '注意: 浅い clone のため、履歴の一部しか見ていません。'
-        '`git fetch --unshallow` で全履歴を取得できます',
+        'Note: this is a shallow clone, so only part of the history was read. '
+        'Run `git fetch --unshallow` to get all of it.',
       );
     }
     final result = _measure(project);
@@ -86,35 +94,40 @@ final class HotspotsCommand extends Command<int> {
     return ExitCodes.passed;
   }
 
-  /// 記録と名前が違うファイル(濁点の表し方、大文字と小文字)も、黙って消さない。
+  /// Also reports files whose name differs from the one in Git (in Unicode
+  /// normalization or letter case), rather than dropping them silently.
   void _noteUntracked(List<String> files, Set<String> tracked) {
     final missing = files.where((file) => !tracked.contains(file)).toList();
     if (missing.isEmpty) return;
-    final rest = missing.length > 3 ? ' ほか${missing.length - 3}件' : '';
+    final rest = missing.length > 3 ? ' and ${missing.length - 3} more' : '';
     err.writeln(
-      '注意: Git の記録に同じ名前がないため、数えていないファイルがあります: '
+      'Note: some files were not counted because Git has no file with the same '
+      'name: '
       '${missing.take(3).map(printable).join(', ')}$rest',
     );
   }
 
   int _parseTop(String value) {
     final top = int.tryParse(value);
-    if (top == null || top < 1) usageException('--top は1以上の整数で指定してください');
+    if (top == null || top < 1) {
+      usageException('--top must be an integer of 1 or more.');
+    }
     return top;
   }
 
-  /// git は読めない日付や 1970〜2099 年の外を、断らずに現在時刻から補う。
+  /// Git does not reject dates it cannot read or years outside 1970-2099. It
+  /// silently fills them in from the current time.
   String? _parseSince(String? value) {
     if (value == null) return null;
     final date = RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value)
         ? DateTime.tryParse('${value}T00:00:00Z')
         : null;
-    // 2月30日などは、DateTime が翌月に繰り越す。
+    // DateTime rolls dates such as February 30 over into the next month.
     if (date == null || !date.toIso8601String().startsWith(value)) {
-      usageException('--since は YYYY-MM-DD で指定してください');
+      usageException('--since must be a valid date in the form YYYY-MM-DD.');
     }
     if (date.year < 1970 || date.year > 2099) {
-      usageException('--since は 1970 年から 2099 年までで指定してください');
+      usageException('--since must be between the years 1970 and 2099.');
     }
     return value;
   }
@@ -128,7 +141,8 @@ final class HotspotsCommand extends Command<int> {
   }
 }
 
-/// 複雑度だけを、設定で無効でも、除外コメントがあっても測る。
+/// Measures complexity only, even if the config disables it or a comment
+/// suppresses it.
 AnalysisResult _measure(Project project) => analyzeProject(
   root: project.root,
   paths: project.defaultPaths(),

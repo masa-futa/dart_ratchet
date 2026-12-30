@@ -6,7 +6,7 @@ import '../metric.dart';
 import '../source_file.dart';
 import 'own_references.dart';
 
-/// 凝集度(仕様 2.3)。
+/// Cohesion (section 2.3 of the spec).
 final class Lcom4 implements Metric {
   const Lcom4();
 
@@ -16,11 +16,11 @@ final class Lcom4 implements Metric {
   @override
   MetricDescriptor get descriptor => const MetricDescriptor(
     id: 'lcom4',
-    label: '凝集度(LCOM4)',
+    label: 'Cohesion (LCOM4)',
     kind: MetricKind.threshold,
     severity: Severity.warning,
     threshold: 1,
-    // 実測で的外れな警告が多かった(docs/calibration.md)。
+    // Produced many false alarms on real code (docs/calibration.md).
     enabledByDefault: false,
     options: {
       _ignoreExtends: ['StatelessWidget'],
@@ -65,7 +65,8 @@ final class Lcom4 implements Metric {
   }
 }
 
-/// どのクラスにもあり、全フィールドを使いがちなので数えないメソッド。
+/// Methods that any class may have and that tend to use every field, so they do
+/// not count.
 const _dataMethods = {
   '==',
   'hashCode',
@@ -75,9 +76,10 @@ const _dataMethods = {
   'props',
 };
 
-/// 1つのクラスのメンバー。
+/// The members of one class.
 ///
-/// 名前だけで区別する。同名の getter と setter、フィールドとその setter は1つになる。
+/// Told apart by name only. A getter and setter with the same name are one
+/// member, and so are a field and its setter.
 final class _Members {
   _Members(
     List<ClassMember> members,
@@ -92,17 +94,17 @@ final class _Members {
     _order.addAll(_shared);
   }
 
-  /// 宣言の順。宣言のない shared-fields は最後。
+  /// In declaration order. `shared-fields` that are not declared come last.
   final _order = <String>{};
   final _fields = <String>{};
   final _shared = <String>{};
   final _statics = <String>{};
   final _references = <String, Set<String>>{};
 
-  /// getter と setter を除くメソッド。
+  /// Methods other than getters and setters.
   final _behaviors = <String>{};
 
-  /// `final` か `var` の付いた引数はフィールドの宣言になる。
+  /// A parameter with `final` or `var` declares a field.
   void _addParameters(PrimaryConstructorDeclaration node) {
     for (final parameter in node.formalParameters.parameters) {
       if (parameter is! RegularFormalParameter) continue;
@@ -141,21 +143,22 @@ final class _Members {
     _references.putIfAbsent(name, () => {}).addAll(ownReferences(node));
   }
 
-  /// 単項と二項の `-` は別のメソッド。
+  /// Unary and binary `-` are different methods.
   String _nameOf(MethodDeclaration node) {
     final name = node.name.lexeme;
     final isUnary = node.parameters?.parameters.isEmpty ?? false;
     return name == '-' && isUnary ? 'unary-' : name;
   }
 
-  /// データと振る舞いの両方を持つ塊だけを、1つの役割とみなす。
+  /// Only a group with both data and behavior counts as a responsibility.
   ///
-  /// 定数を返す getter や、フィールドを読むだけの getter は、分ける相手にならない。
+  /// A getter that returns a constant or just reads a field is nothing to split
+  /// off.
   bool _isResponsibility(Set<String> group) =>
       group.any(_behaviors.contains) &&
       group.any((name) => _fields.contains(name) || _shared.contains(name));
 
-  /// 塊ごとの名前を宣言の順に並べたもの。対象外のクラスでは空。
+  /// The names in each group, in declaration order. Empty for excluded classes.
   List<String> groups() {
     final groups = _connect([
       for (final MapEntry(:key, :value) in _references.entries)
@@ -169,7 +172,7 @@ final class _Members {
   }
 }
 
-/// 同じ名前を含む集合を、重なりがなくなるまでまとめる。
+/// Merges sets that share a name until none overlap.
 List<Set<String>> _connect(List<Set<String>> sets) {
   var groups = <Set<String>>[];
   for (final set in sets) {

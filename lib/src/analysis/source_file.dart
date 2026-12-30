@@ -4,23 +4,23 @@ import 'package:analyzer/source/line_info.dart';
 
 import 'function_unit.dart';
 
-/// 解析済みの1ファイル。
+/// A parsed file.
 final class SourceFile {
   SourceFile({required this.path, required this.unit, required this.lineInfo});
 
-  /// ルートからの相対パス。区切りは `/`。
+  /// Path relative to the root, separated by `/`.
   final String path;
   final CompilationUnit unit;
   final LineInfo lineInfo;
 
-  /// 出現順の関数の単位。
+  /// Functions in order of appearance.
   late final List<FunctionUnit> functions = collectFunctions(this);
 
   int lineOf(Token token) => lineAt(token.offset);
 
   int lineAt(int offset) => lineInfo.getLocation(offset).lineNumber;
 
-  /// ドキュメントコメントを除く、宣言の最初の行。アノテーションは含む。
+  /// First line of the declaration, including annotations but not doc comments.
   int startLineOf(AnnotatedNode node) => lineOf(
     node.metadata.isEmpty
         ? node.firstTokenAfterCommentAndMetadata

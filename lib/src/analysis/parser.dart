@@ -9,9 +9,9 @@ import 'package:yaml/yaml.dart';
 import '../model/failure.dart';
 import 'source_file.dart';
 
-/// 構文だけを解析する。対象の `pub get` は要らない。
+/// Parses syntax only, so the project does not need `pub get`.
 ///
-/// [languageVersion] が null なら、`analyzer` が知る最新の文法を使う。
+/// If [languageVersion] is null, uses the latest grammar that `analyzer` knows.
 SourceFile parseSource({
   required String path,
   required String content,
@@ -31,21 +31,22 @@ SourceFile parseSource({
   if (result.errors.firstOrNull case final error?) {
     final line = result.lineInfo.getLocation(error.offset).lineNumber;
     final version = languageVersion == null
-        ? '最新'
-        : '${languageVersion.major}.${languageVersion.minor}';
+        ? 'latest Dart'
+        : 'Dart ${languageVersion.major}.${languageVersion.minor}';
     throw RatchetException(
-      '$path:$line: 構文エラーのため計測できません: ${error.message}'
-      '(Dart $version の文法で解析)',
+      '$path:$line: syntax error, so the file cannot be measured: '
+      '${error.message} '
+      '(parsed with the $version grammar)',
     );
   }
   return SourceFile(path: path, unit: result.unit, lineInfo: result.lineInfo);
 }
 
-/// ファイルに最も近い pubspec.yaml から言語バージョンを決める。
+/// Finds the language version from the pubspec.yaml nearest to a file.
 final class LanguageVersions {
   final _cache = <String, Version?>{};
 
-  /// 分からなければ null。
+  /// Null if unknown.
   Version? forDirectory(String directory) =>
       _cache.putIfAbsent(directory, () => _find(directory));
 
@@ -68,7 +69,8 @@ final class LanguageVersions {
         }
       }
     } on FormatException {
-      // 壊れた pubspec の指摘は pub の役目。最新の文法で続ける。
+      // Reporting a broken pubspec is pub's job. Continue with the latest
+      // grammar.
     }
     return null;
   }

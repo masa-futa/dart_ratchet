@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 3.13.0 は pubspec.yaml の下限。
+        # 3.13.0 is the lower bound in pubspec.yaml.
         sdk: ["3.13.0", stable, beta]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -31,15 +31,15 @@ jobs:
         with:
           sdk: ${{ matrix.sdk }}
       - run: dart pub get --enforce-lockfile
-      - name: 書式
-        # 書式は Dart のバージョンで変わるため、stable だけで見る。
+      - name: Format
+        # Formatting depends on the Dart version, so check it on stable only.
         if: matrix.sdk == 'stable'
         run: dart format --output=none --set-exit-if-changed .
       - run: dart analyze --fatal-infos
       - run: dart test
 
   action:
-    name: Action の静的検査
+    name: Lint the action
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -49,9 +49,9 @@ jobs:
       - run: shellcheck -x action/*.sh
       - run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
 
-  # この Action を、このリポジトリ自身に使う。
+  # Run this action on its own repository.
   quality:
-    name: 品質チェック
+    name: Quality check
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 15

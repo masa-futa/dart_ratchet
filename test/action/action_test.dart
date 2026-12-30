@@ -10,7 +10,7 @@ import 'package:test/test.dart';
 
 const _marker = '<!-- dart_ratchet:summary -->';
 
-/// 複雑度が [cases] + 1 の関数。
+/// A function with complexity [cases] + 1.
 String _source(int cases, [String name = 'f']) =>
     'void $name(int a) {${'if (a > 0) print(a);' * cases}}\n';
 
@@ -24,48 +24,54 @@ void main() {
     _run('dart', ['compile', 'exe', 'bin/dart_ratchet.dart', '-o', _cli]);
   });
 
-  group('測る', () {
-    test('しきい値を超えて悪化すれば 1', () {
+  group('measure', () {
+    test('gives 1 for a regression above the threshold', () {
       final repo = _Repository({'lib/a.dart': _source(5)});
       final result = repo.pullRequest({'lib/a.dart': _source(20)}).measure();
       expect(result.outputs, containsPair('code', '1'));
       expect(result.outputs, containsPair('passed', 'false'));
       expect(result.summary, startsWith('$_marker\n'));
       expect(result.summary, contains('| 6 → 21 | 15 |'));
-      expect(result.stepSummary, contains('エラー lib/a.dart:1 f: 循環的複雑度 21'));
+      expect(
+        result.stepSummary,
+        contains('error lib/a.dart:1 f: Cyclomatic complexity 21'),
+      );
     });
 
-    test('既存の違反に触れなければ 0', () {
+    test('gives 0 if existing violations are left alone', () {
       final repo = _Repository({'lib/a.dart': _source(20)});
       final result = repo.pullRequest({'lib/b.dart': _source(1)}).measure();
       expect(result.outputs, containsPair('code', '0'));
       expect(result.outputs, containsPair('passed', 'true'));
     });
 
-    test('分岐の後に main が進んでも、その違反を PR のせいにしない', () {
-      final repo = _Repository({'lib/a.dart': _source(1)})
-        ..commitToMain({'lib/a.dart': _source(20)});
-      final result = repo.pullRequest({
-        'lib/b.dart': _source(1),
-      }, from: 'main~1').measure();
-      expect(result.outputs, containsPair('code', '0'));
-    });
+    test(
+      'does not blame the PR for violations added to main after it branched',
+      () {
+        final repo = _Repository({'lib/a.dart': _source(1)})
+          ..commitToMain({'lib/a.dart': _source(20)});
+        final result = repo.pullRequest({
+          'lib/b.dart': _source(1),
+        }, from: 'main~1').measure();
+        expect(result.outputs, containsPair('code', '0'));
+      },
+    );
 
-    test('マージ後のコミットでない HEAD では、分岐点と比べる', () {
+    test('compares with the merge base if HEAD is not the merge commit', () {
       final repo = _Repository({'lib/a.dart': _source(20)});
       final pull = repo.pullRequest({'lib/b.dart': _source(20)});
       final result = pull.measure(checkout: 'topic', depth: null);
       expect(result.outputs, containsPair('code', '1'));
-      expect(result.summary, contains('❌ 品質チェック: 1件の修正が必要です'));
+      expect(result.summary, contains('❌ Quality check: 1 fix required'));
     });
 
-    test('HEAD だけの clone でも、分岐元を取得して比べる', () {
+    test('fetches the base commit even in a clone with only HEAD', () {
       final repo = _Repository({'lib/a.dart': _source(20)});
       final pull = repo.pullRequest({'lib/b.dart': _source(1)});
       expect(pull.measure(depth: 1).outputs, containsPair('code', '0'));
     });
 
-    test('完全な clone を浅くしない', () {
+    test('does not make a full clone shallow', () {
       final repo = _Repository({'lib/a.dart': _source(1)});
       final result = repo
           .pullRequest({'lib/b.dart': _source(1)})
@@ -80,17 +86,23 @@ void main() {
       );
     });
 
-    test('分岐元を測れず、ベースラインもなければ 2', () {
+    test('gives 2 if the base commit cannot be measured and there is no '
+        'baseline', () {
       final repo = _Repository({'lib/a.dart': 'void f( {'});
       final result = repo.pullRequest({'lib/a.dart': _source(1)}).measure();
       expect(result.outputs, containsPair('code', '2'));
       expect(result.outputs, containsPair('passed', 'false'));
-      expect(result.out, contains('::error title=dart_ratchet::分岐元を測れず'));
-      expect(result.out, contains('分岐元の構文エラーなどが原因です'));
-      expect(result.summary, contains('結果を読めませんでした'));
+      expect(
+        result.out,
+        contains(
+          '::error title=dart_ratchet::Could not measure the base commit',
+        ),
+      );
+      expect(result.out, contains('The base commit may have a syntax error'));
+      expect(result.summary, contains('Could not read the results'));
     });
 
-    test('分岐点を取得できなければ、fetch-depth を案内する', () {
+    test('suggests a fetch-depth if the merge base cannot be fetched', () {
       final repo = _Repository({'lib/a.dart': _source(1)});
       final pull = repo.pullRequest({'lib/b.dart': _source(1)});
       final result = pull.measure(checkout: 'topic', depth: 1);
@@ -98,7 +110,7 @@ void main() {
       expect(result.out, contains('fetch-depth: 0'));
     });
 
-    test('分岐元の checkout で、LFS の実体を取りに行かない', () {
+    test('does not fetch LFS files when checking out the base commit', () {
       final repo = _Repository({
         'lib/a.dart': _source(1),
         '.gitattributes': '*.bin filter=fake',
@@ -118,7 +130,7 @@ void main() {
       expect(result.outputs, containsPair('code', '0'));
     });
 
-    test('pull_request_target では測らずに失敗にする', () {
+    test('fails without measuring on pull_request_target', () {
       final repo = _Repository({'lib/a.dart': _source(1)});
       final result = repo
           .pullRequest({'lib/a.dart': _source(20)})
@@ -130,7 +142,7 @@ void main() {
       expect(result.outputs, containsPair('passed', 'false'));
     });
 
-    test('分岐元を測れなくても、ベースラインがあれば判定する', () {
+    test('uses the baseline if the base commit cannot be measured', () {
       final repo = _Repository({'lib/a.dart': 'void f( {'});
       final result = repo.pullRequest({
         'lib/a.dart': _source(1),
@@ -140,11 +152,16 @@ void main() {
           'entries': <Object>[],
         }),
       }).measure();
-      expect(result.out, contains('::warning title=dart_ratchet::分岐元を測れなかった'));
+      expect(
+        result.out,
+        contains(
+          '::warning title=dart_ratchet::Could not measure the base commit',
+        ),
+      );
       expect(result.outputs, containsPair('code', '0'));
     });
 
-    test('分岐元は、PR の設定で測る', () {
+    test('measures the base commit with the config of the PR', () {
       final repo = _Repository({
         'lib/a.dart': _source(8),
         'quality.yaml': 'metrics: {cyclomatic-complexity: false}',
@@ -156,7 +173,7 @@ void main() {
       expect(result.outputs, containsPair('code', '0'));
     });
 
-    test('PR で足したパッケージも測り、要約を区別する', () {
+    test('measures a package added by the PR and gives it its own summary', () {
       final repo = _Repository({'README.md': ''});
       final result = repo
           .pullRequest({'packages/x/lib/a.dart': _source(20)})
@@ -168,15 +185,18 @@ void main() {
       );
     });
 
-    test('解析とテストの結果も合否に入れる', () {
+    test('includes the analysis and test results in the verdict', () {
       final repo = _Repository({'lib/a.dart': _source(1)});
       final pull = repo.pullRequest({'tests.json': '{"type":"done"'});
       final result = pull.measure(environment: {'TESTS': 'tests.json'});
       expect(result.outputs, containsPair('code', '2'));
-      expect(result.summary, contains('| テスト | ❌ | 結果を読めませんでした |'));
+      expect(
+        result.summary,
+        contains('| Tests | ❌ | Could not read the results |'),
+      );
     });
 
-    test('ファイル名から、ログのコマンドを作らせない', () {
+    test('a file name cannot create a log command', () {
       final repo = _Repository({'lib/a.dart': _source(1)});
       final result = repo.pullRequest({
         'lib/b\n::error::x.dart': 'void f( {',
@@ -186,43 +206,54 @@ void main() {
     });
   });
 
-  group('投稿する', () {
-    test('目印のある自分のコメントを更新する', () {
+  group('post the summary', () {
+    test('updates its own comment that has the marker', () {
       final calls = _comment(
         comments: [
-          {'id': 1, 'login': 'someone', 'body': '$_marker\n他人の引用'},
-          {'id': 2, 'login': 'github-actions[bot]', 'body': '別の bot の投稿'},
+          {'id': 1, 'login': 'someone', 'body': '$_marker\nquoted by someone'},
+          {
+            'id': 2,
+            'login': 'github-actions[bot]',
+            'body': 'from another workflow',
+          },
           {
             'id': 3,
             'login': 'github-actions[bot]',
-            'body': '<!-- dart_ratchet:summary packages/x -->\n別のパッケージ',
+            'body': '<!-- dart_ratchet:summary packages/x -->\nother package',
           },
-          {'id': 4, 'login': 'github-actions[bot]', 'body': '$_marker\n前回'},
+          {
+            'id': 4,
+            'login': 'github-actions[bot]',
+            'body': '$_marker\nprevious',
+          },
         ],
-        summary: '$_marker\n@今回 `x`\n',
+        summary: '$_marker\n@current `x`\n',
       ).calls;
       expect(calls, [
-        ('PATCH repos/o/r/issues/comments/4', '$_marker\n@今回 `x`\n'),
+        ('PATCH repos/o/r/issues/comments/4', '$_marker\n@current `x`\n'),
       ]);
     });
 
-    test('なければ足す', () {
+    test('adds a comment if there is none', () {
       final calls = _comment(comments: [], summary: '$_marker\nx').calls;
       expect(calls, [('POST repos/o/r/issues/7/comments', '$_marker\nx')]);
     });
 
-    test('要約がなければ、失敗したことを書いて古い合格を消す', () {
-      final calls = _comment(
-        comments: [
-          {'id': 4, 'login': 'github-actions[bot]', 'body': '$_marker\n✅'},
-        ],
-      ).calls;
-      final [(target, body)] = calls;
-      expect(target, 'PATCH repos/o/r/issues/comments/4');
-      expect(body, startsWith('$_marker\n## ❌'));
-    });
+    test(
+      'without a summary, replaces an old pass with a note about the failure',
+      () {
+        final calls = _comment(
+          comments: [
+            {'id': 4, 'login': 'github-actions[bot]', 'body': '$_marker\n✅'},
+          ],
+        ).calls;
+        final [(target, body)] = calls;
+        expect(target, 'PATCH repos/o/r/issues/comments/4');
+        expect(body, startsWith('$_marker\n## ❌'));
+      },
+    );
 
-    test('PR でなくなったパッケージでは、そのパッケージのコメントを更新する', () {
+    test('updates the comment of a package that the PR removed', () {
       final calls = _comment(
         directory: 'packages/gone',
         comments: [
@@ -237,15 +268,15 @@ void main() {
       expect(calls.single.$1, 'PATCH repos/o/r/issues/comments/2');
     });
 
-    test('権限がなくても 0 で終わり、注意を出す', () {
+    test('exits with 0 and a warning if it has no permission', () {
       final result = _comment(comments: null, summary: '$_marker\nx');
       expect(result.calls, isEmpty);
       expect(result.out, contains('::warning title=dart_ratchet::'));
     });
   });
 
-  group('行に投稿する', () {
-    const body = '`f`: 21です';
+  group('post line comments', () {
+    const body = '`f`: is 21';
     final item = {
       'path': 'lib/a.dart',
       'line': 1,
@@ -253,33 +284,36 @@ void main() {
       'body': body,
     };
 
-    test('原因の行に、PR の先頭のコミットで投稿する', () {
-      final result = _lineComments([item]);
-      final (target, sent) = result.calls.single;
-      expect(target, 'POST repos/o/r/pulls/7/comments');
-      expect(sent, {
-        'body': '<!-- m -->\n$body',
-        'path': 'packages/x/lib/a.dart',
-        'line': 1,
-        'side': 'RIGHT',
-        'commit_id': result.head,
-      });
-    });
+    test(
+      'posts on the line that caused the failure, at the PR head commit',
+      () {
+        final result = _lineComments([item]);
+        final (target, sent) = result.calls.single;
+        expect(target, 'POST repos/o/r/pulls/7/comments');
+        expect(sent, {
+          'body': '<!-- m -->\n$body',
+          'path': 'packages/x/lib/a.dart',
+          'line': 1,
+          'side': 'RIGHT',
+          'commit_id': result.head,
+        });
+      },
+    );
 
-    test('行を断られたら、ファイルに投稿する', () {
+    test('posts on the file if the line is rejected', () {
       final calls = _lineComments([item], rejectsLines: '422').calls;
       expect(calls.map((c) => c.$2['subject_type']), [null, 'file']);
       expect(calls.last.$2, isNot(contains('line')));
     });
 
-    test('権限や回数の制限なら、続けずにやめる', () {
+    test('stops at a permission error or rate limit', () {
       final other = {...item, 'marker': '<!-- n -->'};
       final result = _lineComments([item, other], rejectsLines: '403');
       expect(result.calls, hasLength(1));
       expect(result.out, contains('HTTP 403'));
     });
 
-    test('PR で変わっていないファイルは、件数に入れない', () {
+    test('does not count files that the PR did not change', () {
       final calls = _lineComments([
         for (var i = 0; i < 10; i++) {...item, 'path': 'lib/$i.dart'},
         item,
@@ -287,22 +321,26 @@ void main() {
       expect(calls.single.$2, containsPair('path', 'packages/x/lib/a.dart'));
     });
 
-    test('HEAD だけの clone でも、行に投稿する', () {
+    test('posts on the line even in a clone with only HEAD', () {
       final calls = _lineComments([item], depth: 1).calls;
       expect(calls.single.$2, containsPair('line', 1));
     });
 
-    test('行のない指標と、マージ結果で行がずれるファイルは、ファイルに投稿する', () {
-      final wholeFile = _lineComments([
-        {...item, 'line': null},
-      ]).calls.single;
-      final moved = _lineComments([item], isMoved: true).calls.single;
-      for (final (_, sent) in [wholeFile, moved]) {
-        expect(sent, containsPair('subject_type', 'file'));
-      }
-    });
+    test(
+      'posts on the file for metrics without a line, and if the merge result '
+      'shifts the lines',
+      () {
+        final wholeFile = _lineComments([
+          {...item, 'line': null},
+        ]).calls.single;
+        final moved = _lineComments([item], isMoved: true).calls.single;
+        for (final (_, sent) in [wholeFile, moved]) {
+          expect(sent, containsPair('subject_type', 'file'));
+        }
+      },
+    );
 
-    test('前回のコメントは、内容が違うときだけ更新する', () {
+    test('updates an earlier comment only if the content differs', () {
       List<(String, Map<String, Object?>)> calls(String login, String body) =>
           _lineComments(
             [item],
@@ -312,13 +350,13 @@ void main() {
           ).calls;
       const bot = 'github-actions[bot]';
       expect(calls(bot, '<!-- m -->\n$body'), isEmpty);
-      final (target, sent) = calls(bot, '<!-- m -->\n古い').single;
+      final (target, sent) = calls(bot, '<!-- m -->\nold').single;
       expect(target, 'PATCH repos/o/r/pulls/comments/5');
       expect(sent, {'body': '<!-- m -->\n$body'});
-      expect(calls('someone', '<!-- m -->\n古い').single.$1, startsWith('POST'));
+      expect(calls('someone', '<!-- m -->\nold').single.$1, startsWith('POST'));
     });
 
-    test('10件までで、権限がなくても 0 で終わる', () {
+    test('posts up to 10 comments, and exits with 0 without permission', () {
       final items = [
         for (var i = 0; i < 12; i++) {...item, 'marker': '<!-- $i -->'},
       ];
@@ -330,7 +368,7 @@ void main() {
   });
 }
 
-/// 偽の `gh` で line_comments.sh を、パッケージ `packages/x` に対して動かす。
+/// Runs line_comments.sh for the package `packages/x` with a fake `gh`.
 ({String out, String head, List<(String, Map<String, Object?>)> calls})
 _lineComments(
   List<Map<String, Object?>> items, {
@@ -369,7 +407,7 @@ _lineComments(
 final class _Repository {
   _Repository(Map<String, String> files) {
     _git(path, ['init', '-q', '-b', 'main']);
-    // 本物の GitHub と同じく、枝の先でないコミットも取得できるようにする。
+    // Like GitHub, allow fetching commits that are not at the tip of a branch.
     _git(path, ['config', 'uploadpack.allowAnySHA1InWant', 'true']);
     commitToMain(files);
   }
@@ -388,7 +426,8 @@ final class _Repository {
     _git(path, ['commit', '-q', '-m', 'x']);
   }
 
-  /// [from] から枝を切り、GitHub の `refs/pull/N/merge` と同じマージを `merged` に作る。
+  /// Branches off [from], and creates in `merged` the same merge as GitHub's
+  /// `refs/pull/N/merge`.
   _PullRequest pullRequest(Map<String, String> files, {String from = 'main'}) {
     _git(path, ['checkout', '-q', '-b', 'topic', from]);
     _commit(files);
@@ -459,7 +498,8 @@ typedef _Measured = ({
   String stepSummary,
 });
 
-/// 偽の `gh` で comment.sh を動かす。[comments] が null なら、API がすべて失敗する。
+/// Runs comment.sh with a fake `gh`. If [comments] is null, every API call
+/// fails.
 ({String out, List<(String, String)> calls}) _comment({
   required List<Map<String, Object>>? comments,
   String? summary,
@@ -489,14 +529,14 @@ typedef _Measured = ({
   );
 }
 
-/// 偽の `gh` を置いたディレクトリ。[comments] が null なら、API がすべて失敗する。
+/// A directory with a fake `gh`. If [comments] is null, every API call fails.
 String _fakeGh({
   required List<Map<String, Object>>? comments,
   String rejectsLines = '',
 }) {
   final directory = _temporary();
   if (comments != null) {
-    // `--paginate` は、ページごとの配列をそのまま並べて出す。
+    // `--paginate` prints the array of each page one after another.
     File(p.join(directory, 'pages')).writeAsStringSync(
       [
         for (final c in comments)
@@ -529,7 +569,7 @@ fi
   return directory;
 }
 
-/// 偽の `gh` が受け取った、メソッドと URL と本文。
+/// The method and URL, and the body, of each call to the fake `gh`.
 List<(String, Map<String, Object?>)> _calls(String directory) {
   final log = File(p.join(directory, 'log'));
   if (!log.existsSync()) return const [];
@@ -583,7 +623,9 @@ String _run(
     stderrEncoding: utf8,
   );
   if (result.exitCode != 0) {
-    fail('$executable が ${result.exitCode}: ${result.stdout}${result.stderr}');
+    fail(
+      '$executable gave ${result.exitCode}: ${result.stdout}${result.stderr}',
+    );
   }
   return '${result.stdout}';
 }

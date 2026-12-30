@@ -2,13 +2,14 @@ import '../model/measurement.dart';
 import '../model/metric_descriptor.dart';
 import 'source_file.dart';
 
-/// すべての指標が従うインターフェース。
+/// The interface of every metric.
 ///
-/// 構文木だけから値を返す。しきい値との比較と除外は呼び出し側が行う。
+/// Derives values from the syntax tree only. The caller compares them with
+/// thresholds and applies suppressions.
 abstract interface class Metric {
   MetricDescriptor get descriptor;
 
-  /// [options] は [MetricDescriptor.options] のすべての名前を含む。
+  /// [options] contains every name in [MetricDescriptor.options].
   Iterable<Measurement> measure(
     SourceFile file,
     Map<String, List<String>> options,

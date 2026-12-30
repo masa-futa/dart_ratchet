@@ -5,7 +5,7 @@ import 'package:test/test.dart';
 import '../support.dart';
 
 void main() {
-  test('仕様の設定例をそのまま読める', () async {
+  test('the example config in the spec can be read as is', () async {
     final spec = File('docs/specification.md').readAsStringSync();
     final example = RegExp(
       r'```yaml\n(.*?)```',
@@ -19,6 +19,6 @@ void main() {
     final result = await project.run(['check']);
     expect(result.err, isEmpty);
     expect(result.code, 0);
-    expect(result.out, contains('無効な指標: max-nesting'));
+    expect(result.out, contains('Disabled metrics: max-nesting'));
   });
 }

@@ -4,7 +4,7 @@ import 'package:test/test.dart';
 import '../support.dart';
 
 void main() {
-  test('位置引数と名前付き引数を合計する', () {
+  test('adds up positional and named parameters', () {
     expect(
       measure(const ParameterCount(), '''
 void none() {}

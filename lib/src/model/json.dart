@@ -2,7 +2,8 @@ import 'dart:convert';
 
 import 'failure.dart';
 
-/// この CLI が書いた JSON を読む。違う内容なら、[name] を付けて断る。
+/// Reads JSON written by this CLI. Rejects anything else with an error that
+/// starts with [name].
 T readJson<T>(
   String source, {
   required String name,
@@ -14,17 +15,17 @@ T readJson<T>(
     if (json['schemaVersion'] case final version
         when version != schemaVersion) {
       throw RatchetException(
-        '$name: schemaVersion $version は読めません(対応: $schemaVersion)',
+        '$name: cannot read schemaVersion $version (supported: $schemaVersion)',
       );
     }
     return read(json);
   } on FormatException catch (e) {
-    throw RatchetException('$name: JSON として読めません(${e.message})');
+    throw RatchetException('$name: not valid JSON (${e.message})');
   } on TypeError {
-    // 型の違いはキャストの失敗として現れる。
-    throw RatchetException('$name: dart_ratchet の JSON ではありません');
+    // A value of the wrong type shows up as a failed cast.
+    throw RatchetException('$name: not JSON from dart_ratchet');
   } on ArgumentError {
-    throw RatchetException('$name: 知らない値が含まれています');
+    throw RatchetException('$name: contains an unknown value');
   }
 }
 

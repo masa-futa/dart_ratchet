@@ -17,7 +17,7 @@
   "metrics": [
     {
       "id": "cyclomatic-complexity",
-      "label": "循環的複雑度",
+      "label": "Cyclomatic complexity",
       "kind": "threshold",
       "enabled": true,
       "threshold": 15,
@@ -25,7 +25,7 @@
     },
     {
       "id": "null-assertion",
-      "label": "`!` の数",
+      "label": "Null assertions (`!`)",
       "kind": "increase",
       "enabled": true,
       "threshold": null,
@@ -47,7 +47,7 @@
       "metrics": [
         "cyclomatic-complexity"
       ],
-      "reason": "外部仕様の表をそのまま写したため"
+      "reason": "Copies a table from an external spec as is"
     }
   ],
   "findings": [

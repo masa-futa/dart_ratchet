@@ -2,7 +2,7 @@ import 'package:dart_ratchet/src/model/measurement.dart';
 import 'package:test/test.dart';
 
 void main() {
-  test('出現を除くと、件数と最初の行も変わる', () {
+  test('removing occurrences also changes the count and the first line', () {
     const m = Measurement(
       metric: 'm',
       file: 'a.dart',

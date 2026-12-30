@@ -6,7 +6,7 @@ import 'package:test/test.dart';
 import 'package:yaml/yaml.dart';
 
 void main() {
-  test('analyzer を使うのは lib/src/analysis だけ', () {
+  test('only lib/src/analysis uses analyzer', () {
     final users = [
       for (final directory in ['lib', 'bin'])
         for (final file in Directory(directory).listSync(recursive: true))
@@ -18,7 +18,7 @@ void main() {
     expect(users, everyElement(startsWith('lib/src/analysis/')));
   });
 
-  test('バージョンが pubspec.yaml と一致する', () {
+  test('the version matches pubspec.yaml', () {
     final pubspec =
         loadYaml(File('pubspec.yaml').readAsStringSync()) as YamlMap;
     expect(packageVersion, pubspec['version']);

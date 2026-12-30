@@ -9,7 +9,8 @@ const _metric = Lcom4();
 List<Measurement> _measure(String content) =>
     _metric.measure(parse(content), _metric.descriptor.options).toList();
 
-/// `x` の塊と、`m` を呼ぶ `o` の塊に [method] を足した数。`m` が x を使えば 1。
+/// The number of groups after adding [method] to a class with a group for `x`,
+/// and a group for `o` that calls `m`. 1 if `m` uses x.
 int? _withX(String method) => measure(_metric, '''
 class C {
   int x = 0;
@@ -21,7 +22,7 @@ class C {
 ''')['C'];
 
 void main() {
-  test('同じフィールドを使うメソッドは1塊', () {
+  test('methods that use the same field form one group', () {
     final [m] = _measure('''
 class C {
   int x = 0;
@@ -33,9 +34,9 @@ class C {
     expect(m.details, isEmpty);
   });
 
-  test('分かれた塊を数え、名前を宣言の順に並べる', () {
+  test('counts separate groups and lists names in declaration order', () {
     final [m] = _measure('''
-/// 説明
+/// Description.
 @deprecated
 class C {
   int readY() => y;
@@ -49,7 +50,7 @@ class C {
     expect((m.line, m.startLine), (3, 2));
   });
 
-  test('データと振る舞いの両方を持つ塊だけを数える', () {
+  test('counts only groups with both data and behavior', () {
     final [m] = _measure('''
 class C {
   int x = 0, y = 0, z = 0;
@@ -65,7 +66,7 @@ class C {
     expect(measure(_metric, 'class C { int x = 0; int get a => x; }'), isEmpty);
   });
 
-  test('呼び出し、getter、tear-off でつながる', () {
+  test('calls, getters and tear-offs connect', () {
     expect(
       measure(_metric, '''
 class Call { int x = 0; int a() => x; void b() { a(); } }
@@ -83,7 +84,8 @@ class Bridge {
     );
   });
 
-  test('同名の getter と setter、フィールドとその setter は1つ', () {
+  test('a getter and setter with the same name are one member, and so are a '
+      'field and its setter', () {
     expect(
       measure(_metric, '''
 class Pair {
@@ -103,7 +105,7 @@ class Late {
     );
   });
 
-  test('単項と二項の - は別に数える', () {
+  test('counts unary and binary - separately', () {
     final [m] = _measure('''
 class C {
   int x = 0, y = 0;
@@ -114,7 +116,7 @@ class C {
     expect(m.details, ['x, unary-', 'y, -']);
   });
 
-  group('自分のメンバーを使う', () {
+  group('uses its own member', () {
     for (final method in [
       'int m(int x) => this.x;',
       'void m(int x) { this.x = x; }',
@@ -132,7 +134,7 @@ class C {
       'Object m() => .of(x);',
       'Object m() => new A.b(x);',
       'Object m() => () => x;',
-      // 隠れるのは宣言のある範囲だけ。
+      // Hidden only within the scope of the declaration.
       'void m() { { var x = 1; } x = 2; }',
       'void m() { for (final x in x) {} }',
       'void m() { for (final (x, _) in x) {} }',
@@ -151,7 +153,7 @@ class C {
     }
   });
 
-  group('自分のメンバーを使わない', () {
+  group('does not use its own member', () {
     for (final method in [
       'int m(int x) => x;',
       'int m({int x = 0}) => x;',
@@ -192,7 +194,8 @@ class C {
     }
   });
 
-  test('コンストラクタ、static、抽象、external、データ用のメソッドは数えない', () {
+  test('does not count constructors, or static, abstract, external and data '
+      'methods', () {
     expect(
       _withX('''
 C();
@@ -208,12 +211,12 @@ C();
   Map<String, Object?> toJson() => {};
   List<Object?> get props => [];
 '''),
-      // x と o の塊だけ。
+      // Only the groups of x and o.
       2,
     );
   });
 
-  test('static フィールドと数えないメソッドは、塊をつながない', () {
+  test('static fields and methods that do not count do not connect groups', () {
     expect(
       measure(_metric, '''
 abstract class C {
@@ -229,7 +232,7 @@ abstract class C {
     );
   });
 
-  test('対象外のクラスは値を出さない', () {
+  test('gives no value for excluded classes', () {
     expect(
       measure(_metric, '''
 class Widget extends StatelessWidget { final int x = 0; void a() => x; }
@@ -249,7 +252,7 @@ extension type T(int x) { void a() => x; }
     );
   });
 
-  test('ignore-extends を置き換えられる', () {
+  test('ignore-extends can be replaced', () {
     const source = '''
 class A extends StatelessWidget { int x = 0, y = 0; void a() => x; void b() => y; }
 class B extends Base { int x = 0, y = 0; void a() => x; void b() => y; }
@@ -266,7 +269,7 @@ class B extends Base { int x = 0, y = 0; void a() => x; void b() => y; }
     );
   });
 
-  test('mixin も測る', () {
+  test('measures mixins too', () {
     expect(
       measure(
         _metric,
@@ -277,7 +280,7 @@ class B extends Base { int x = 0, y = 0; void a() => x; void b() => y; }
   });
 
   group('shared-fields', () {
-    test('使われた名前だけをフィールドとして扱う', () {
+    test('only names that are used are treated as fields', () {
       final [used] = _measure('''
 class Used extends Notifier<int> {
   void a() => state++;
@@ -291,7 +294,7 @@ class Unused extends Notifier<int> { void a() {} void b() {} }
       expect(used.details, ['a, b, state', 'y, c']);
     });
 
-    test('設定した名前に置き換わる', () {
+    test('names in the config replace the defaults', () {
       expect(
         measure(
           _metric,
@@ -307,7 +310,7 @@ class D { void a() => state; void b() => state; }
       );
     });
 
-    test('クラスで宣言した名前なら、宣言に従う', () {
+    test('a name declared in the class follows its declaration', () {
       expect(
         measure(_metric, '''
 class Method { int get state => 0; int a() => state; }
@@ -319,7 +322,7 @@ class Abstract { int get state; int a() => state; int b() => state; }
     });
   });
 
-  test('primary constructor の final と var の引数はフィールド', () {
+  test('final and var parameters of a primary constructor are fields', () {
     expect(
       measure(_metric, '''
 class C(final int x, var int y, int z) {

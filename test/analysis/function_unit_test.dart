@@ -7,7 +7,7 @@ void main() {
     for (final unit in parse(source).functions) unit.symbol,
   ];
 
-  test('宣言の種類ごとに symbol を付ける', () {
+  test('gives a symbol to each kind of declaration', () {
     expect(
       symbols('''
 void f() {}
@@ -52,7 +52,7 @@ extension on List<String> { void m() {} }
     );
   });
 
-  test('primary constructor は宣言と本体で1単位になる', () {
+  test('a primary constructor is one unit with its declaration and body', () {
     final units = parse('''
 class P(final int x, int y) {
   this {
@@ -69,7 +69,7 @@ extension type Id(int value) {
     expect(units.first.hasBody, isTrue);
   });
 
-  test('関数式を含む変数だけを単位にする', () {
+  test('only variables that contain a function expression are units', () {
     expect(
       symbols('''
 final plain = 1;
@@ -83,7 +83,7 @@ class C {
     );
   });
 
-  test('抽象と external だけを本体なしとする', () {
+  test('only abstract and external functions have no body', () {
     final units = parse('''
 abstract class C {
   C(this.x);
@@ -109,7 +109,7 @@ external void f();
     );
   });
 
-  test('無名の extension は型引数の境界でも区別する', () {
+  test('tells unnamed extensions apart by type parameter bounds too', () {
     expect(
       symbols('''
 extension<T extends num> on List<T> { void m() {} }
@@ -122,7 +122,7 @@ extension<T extends String> on List<T> { void m() {} }
     );
   });
 
-  test('重なる symbol には出現順に番号を付ける', () {
+  test('numbers duplicate symbols in order of appearance', () {
     expect(
       symbols('''
 extension on int { void m() {} }
@@ -132,7 +132,8 @@ extension on int { void m() {} }
     );
   });
 
-  test('まとめた宣言の2つ目以降は、名前の行から始まる', () {
+  test('in a declaration of several variables, all but the first start at the '
+      'line of the name', () {
     final units = parse('''
 final a = () {},
     b = () {};
@@ -140,9 +141,9 @@ final a = () {},
     expect(units.map((u) => u.startLine), [1, 2]);
   });
 
-  test('line は名前、startLine はアノテーションの行', () {
+  test('line is that of the name, startLine that of the annotation', () {
     final unit = parse('''
-/// 説明。
+/// Description.
 @deprecated
 void
 f() {}

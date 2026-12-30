@@ -4,14 +4,16 @@ import 'package:path/path.dart' as p;
 
 import 'absolute_paths.dart';
 
-/// ほかのツールが出す絶対パスを、ルートからの相対パスに直す。
+/// Converts absolute paths from other tools to paths relative to the root.
 final class RootPaths {
   RootPaths(String root) : _roots = {_resolve(root), root};
 
-  /// ツールによって、リンクを解決したパスと、しないパスのどちらも現れる。
+  /// Both with and without symlinks resolved, because tools differ in which one
+  /// they print.
   final Set<String> _roots;
 
-  /// 区切りは `/`。ルートの外なら、環境で変わる部分を出さないようファイル名だけ。
+  /// Separated by `/`. Outside the root, only the file name, to leave out the
+  /// parts that depend on the environment.
   String relative(String path) {
     if (p.isRelative(path)) return _posix(p.normalize(path));
     for (final candidate in {_resolve(path), path}) {
@@ -24,17 +26,19 @@ final class RootPaths {
     return p.basename(path);
   }
 
-  /// エラー文などの [text] の絶対パスを、ルートの中は相対パスに、外はファイル名だけにする。
+  /// Rewrites absolute paths in [text], such as an error message: relative
+  /// inside the root, only the file name outside it.
   String scrub(String text) {
     final forms = [
       for (final root in _roots)
-        // ルートがファイルシステムの頂点なら、すべての `/` が当たってしまう。
+        // If the root is the top of the file system, every `/` would match.
         if (p.dirname(root) != root) ...['${p.toUri(root)}', root],
     ]..sort((a, b) => b.length.compareTo(a.length));
     return hideAbsolutePaths(forms.fold(text, _removeRoot));
   }
 
-  /// 別のパスの途中(`/x/work/app`)や、前方一致(`/work/app2`)では取り除かない。
+  /// Leaves the root alone in the middle of another path (`/x/work/app`) and
+  /// where it is only a prefix (`/work/app2`).
   static String _removeRoot(String text, String form) {
     final root = RegExp.escape(form);
     final pattern = RegExp(

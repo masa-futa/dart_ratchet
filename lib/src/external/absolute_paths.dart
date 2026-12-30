@@ -1,15 +1,22 @@
-/// 1つのパスの区切りとみなさない文字。
-const _segment = r'''[^\s/'"`<>()|,;:*?「」『』()、。]''';
+/// Matches a character that can be part of one path segment.
+///
+/// The escapes here and in [_tail] are CJK punctuation: corner brackets
+/// (U+300C to U+300F), the ideographic comma (U+3001) and full stop (U+3002).
+const _segment =
+    r'''[^\s/'"`<>()|,;:*?\u300C\u300D\u300E\u300F()\u3001\u3002]''';
 
-/// ファイル URI と Windows のパスの続き。
-const _tail = r'''[^\s'"`<>()|,;*?「」『』()、。]+''';
+/// The rest of a file URI or a Windows path.
+const _tail = r'''[^\s'"`<>()|,;*?\u300C\u300D\u300E\u300F()\u3001\u3002]+''';
 
-/// `-I/opt/x` のような、オプションの直後。
+/// Right after an option, as in `-I/opt/x`.
 const _afterFlag = r'(?<=(?<![\w-])-[A-Za-z])';
 
-/// 絶対パスの始まり。`a/b`、`./a/b`、`$HOME/a/b` の途中では始まらない。
+/// The start of an absolute path. Does not match in the middle of `a/b`,
+/// `./a/b` or `$HOME/a/b`.
 ///
-/// 日本語の直後は `入力/出力/確認` と区別できないので、よくある名前だけを見る。
+/// Japanese and Chinese put no space before a path, so right after a non-ASCII
+/// character a path looks the same as words separated by slashes. There, only
+/// well-known directory names count.
 const _pathStart =
     r'(?:(?<![\p{L}\p{N}\p{M}_./\\~%+*?#&@$)\]}\-])'
     '|$_afterFlag'
@@ -17,9 +24,9 @@ const _pathStart =
 
 final _pattern = RegExp(
   [
-    // file 以外の URL は、パスを含んでいてもそのまま残す。
+    // Keep URLs other than file: as they are, even if they contain a path.
     r'''(?<url>(?<![\w+.\-])(?!file:)[A-Za-z][\w+.\-]*://[^\s'"`<>]*)''',
-    // 引用符の中では、空白を含むパスも1つとみなす。
+    // Inside quotes, a path may contain spaces.
     r'''(?<=(?<quote>['"`]))(?:file:/|[A-Za-z]:[/\\]|/)'''
         r'(?:(?!\s+(?:/|file:|[A-Za-z]:[/\\]))[^\n])*?(?=\k<quote>)',
     '(?<!\\w)file:/$_tail',
@@ -29,9 +36,10 @@ final _pattern = RegExp(
   unicode: true,
 );
 
-/// [text] の中の絶対パスと file URI を、ファイル名だけにする。
+/// Reduces absolute paths and file URIs in [text] to the file name.
 ///
-/// `/login` のような1段だけのものは、文章と区別できず、環境の情報も含まないので残す。
+/// Leaves paths with a single segment such as `/login`. They cannot be told
+/// apart from prose, and reveal nothing about the environment.
 String hideAbsolutePaths(String text) =>
     text.replaceAllMapped(_pattern, (match) {
       final path = match[0]!;

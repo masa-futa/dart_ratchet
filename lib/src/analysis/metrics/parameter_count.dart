@@ -3,14 +3,14 @@ import '../function_unit.dart';
 import '../source_file.dart';
 import 'function_metric.dart';
 
-/// 引数の数。
+/// Number of parameters.
 final class ParameterCount extends FunctionMetric {
   const ParameterCount();
 
   @override
   MetricDescriptor get descriptor => const MetricDescriptor(
     id: 'parameter-count',
-    label: '引数の数',
+    label: 'Parameter count',
     kind: MetricKind.threshold,
     severity: Severity.warning,
     threshold: 5,

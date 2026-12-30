@@ -7,7 +7,8 @@ import '../../model/metric_descriptor.dart';
 import '../metric.dart';
 import '../source_file.dart';
 
-/// ファイルに出てくるトークンの数。出現がなければ計測値を出さない。
+/// Number of tokens of one kind in a file. Yields no measurement if there are
+/// none.
 abstract base class _OccurrenceMetric implements Metric {
   const _OccurrenceMetric();
 
@@ -32,14 +33,14 @@ abstract base class _OccurrenceMetric implements Metric {
   }
 }
 
-/// `!` の数。
+/// Number of `!`.
 final class NullAssertion extends _OccurrenceMetric {
   const NullAssertion();
 
   @override
   MetricDescriptor get descriptor => const MetricDescriptor(
     id: 'null-assertion',
-    label: '`!` の数',
+    label: 'Null assertions (`!`)',
     kind: MetricKind.increase,
     severity: Severity.warning,
   );
@@ -67,14 +68,14 @@ final class _NullAssertionVisitor extends RecursiveAstVisitor<void> {
   }
 }
 
-/// `as` の数。
+/// Number of `as`.
 final class TypeCast extends _OccurrenceMetric {
   const TypeCast();
 
   @override
   MetricDescriptor get descriptor => const MetricDescriptor(
     id: 'type-cast',
-    label: '`as` の数',
+    label: 'Casts (`as`)',
     kind: MetricKind.increase,
     severity: Severity.warning,
   );
@@ -102,14 +103,14 @@ final class _TypeCastVisitor extends RecursiveAstVisitor<void> {
   }
 }
 
-/// 明示的に書いた `dynamic` の数。
+/// Number of explicitly written `dynamic`.
 final class ExplicitDynamic extends _OccurrenceMetric {
   const ExplicitDynamic();
 
   @override
   MetricDescriptor get descriptor => const MetricDescriptor(
     id: 'explicit-dynamic',
-    label: '`dynamic` の数',
+    label: 'Explicit `dynamic`',
     kind: MetricKind.increase,
     severity: Severity.warning,
   );

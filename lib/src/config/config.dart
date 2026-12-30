@@ -1,7 +1,7 @@
 import '../model/metric_descriptor.dart';
 import '../model/report.dart';
 
-/// 1つの指標の設定。
+/// The settings of one metric.
 final class MetricSettings {
   const MetricSettings({
     required this.descriptor,
@@ -46,26 +46,26 @@ final class MetricSettings {
   );
 }
 
-/// 実行の設定。
+/// The config for a run.
 final class Config {
   const Config({required this.metrics, this.exclude = const [], this.paths});
 
-  /// `recommended` プリセット。
+  /// The `recommended` preset.
   Config.recommended(Iterable<MetricDescriptor> descriptors)
     : metrics = [for (final d in descriptors) MetricSettings.defaults(d)],
       paths = null,
       exclude = const ['**.g.dart', '**.freezed.dart'];
 
-  /// 登録順の全指標。無効なものも含む。
+  /// Every metric in registration order, including disabled ones.
   final List<MetricSettings> metrics;
 
-  /// ルートからの相対パスに対する glob。
+  /// Globs matched against paths relative to the root.
   final List<String> exclude;
 
-  /// 計測する、ルートからの相対パス。null なら `lib` と `bin`。
+  /// What to measure, relative to the root. Null means `lib` and `bin`.
   final List<String>? paths;
 
-  /// 指標ごとに有効か無効かを決め直した設定。
+  /// A copy that decides anew, for each metric, whether it is enabled.
   Config withEnabled(bool Function(MetricSettings) isEnabled) => Config(
     exclude: exclude,
     paths: paths,

@@ -6,7 +6,7 @@ import 'package:test/test.dart';
 import '../support.dart';
 
 void main() {
-  test('引数の final は言語バージョンで可否が変わる', () {
+  test('the language version decides whether a parameter can be final', () {
     void parseAs(Version version) => parseSource(
       path: 'a.dart',
       content: 'void f(final int x) {}',
@@ -26,12 +26,12 @@ void main() {
     );
   });
 
-  test('最も近い pubspec.yaml の下限を使う', () {
+  test('uses the lower bound in the nearest pubspec.yaml', () {
     final project = TestProject({
       'pubspec.yaml': "environment:\n  sdk: '>=3.4.0 <4.0.0'\n",
       'packages/a/pubspec.yaml': 'environment:\n  sdk: ^3.13.2\n',
       'packages/a/lib/a.dart': '',
-      'packages/b/pubspec.yaml': ': 壊れた: yaml: [',
+      'packages/b/pubspec.yaml': ': broken: yaml: [',
       'packages/b/lib/b.dart': '',
       'lib/c.dart': '',
     });

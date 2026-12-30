@@ -1,21 +1,25 @@
 import '../model/hotspots.dart';
+import 'plural.dart';
 import 'printable.dart';
 
-/// 人が読むテキスト。
+/// Text for people to read.
 String renderHotspots(HotspotsReport report) {
   final buffer = StringBuffer();
   for (final (index, h) in report.hotspots.indexed) {
     buffer.writeln(
-      '${index + 1}. ${printable(h.file)}: 得点 ${h.score}'
-      '(変更 ${h.changes}回 × 複雑度の合計 ${h.complexity})',
+      '${index + 1}. ${printable(h.file)}: score ${h.score} '
+      '(${counted(h.changes, 'change')} × total complexity ${h.complexity})',
     );
   }
-  if (report.hotspots.isEmpty) buffer.writeln('変更された、関数のあるファイルはありません');
+  if (report.hotspots.isEmpty) {
+    buffer.writeln('No changed files contain functions.');
+  }
   buffer
     ..writeln()
     ..writeln(
-      '計測 ${report.files}ファイル(対象外 ${report.excludedFiles}ファイル)/ '
-      '期間: ${report.since == null ? '全履歴' : '${report.since} 以降'}',
+      'Measured ${counted(report.files, 'file')} '
+      '(${report.excludedFiles} excluded) / '
+      'Period: ${report.since == null ? 'all history' : 'since ${report.since}'}',
     );
   return buffer.toString();
 }

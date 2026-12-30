@@ -7,13 +7,13 @@ import '../model/failure.dart';
 const configFileName = 'quality.yaml';
 const baselineFileName = 'quality_baseline.json';
 
-/// 相対パスの起点を決める(仕様 4)。
+/// Finds the directory that paths are relative to (section 4 of the spec).
 String resolveRoot({required String cwd, String? explicit}) {
   final start = p.normalize(p.absolute(cwd));
   if (explicit != null) {
     final root = p.normalize(p.join(start, explicit));
     if (!Directory(root).existsSync()) {
-      throw RatchetException('ルート $root がありません');
+      throw RatchetException('root $root does not exist');
     }
     return root;
   }

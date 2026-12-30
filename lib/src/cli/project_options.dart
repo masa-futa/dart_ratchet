@@ -13,14 +13,28 @@ import '../model/failure.dart';
 import 'root.dart';
 
 void addProjectOptions(ArgParser parser) => parser
-  ..addOption('root', help: '相対パスの起点。省くと設定ファイルのある祖先を使う。')
-  ..addOption('config', help: '設定ファイル。省くとルートの $configFileName。');
+  ..addOption(
+    'root',
+    help:
+        'Directory that paths are relative to. Defaults to the nearest '
+        'ancestor with a config or baseline file.',
+  )
+  ..addOption(
+    'config',
+    help: 'Config file. Defaults to $configFileName in the root.',
+  );
 
 void addMetricOptions(ArgParser parser) => parser
-  ..addMultiOption('only', help: 'この指標だけを測る(カンマ区切り)。')
-  ..addMultiOption('disable', help: 'この指標を測らない(カンマ区切り)。');
+  ..addMultiOption(
+    'only',
+    help: 'Measure only these metrics (comma-separated).',
+  )
+  ..addMultiOption(
+    'disable',
+    help: 'Do not measure these metrics (comma-separated).',
+  );
 
-/// 計測する対象と設定。
+/// What to measure, and the config to use.
 final class Project {
   const Project({required this.root, required this.config});
 
@@ -35,7 +49,7 @@ final class Project {
   final String root;
   final Config config;
 
-  /// 設定の `paths`、なければある方の `lib` と `bin`。
+  /// `paths` from the config, or else whichever of `lib` and `bin` exist.
   List<String> defaultPaths({bool allowEmpty = false}) {
     if (config.paths case final paths?) {
       return [for (final path in paths) p.normalize(p.join(root, path))];
@@ -45,7 +59,9 @@ final class Project {
         if (Directory(p.join(root, name)).existsSync()) p.join(root, name),
     ];
     if (found.isEmpty && !allowEmpty) {
-      throw const RatchetException('lib と bin がありません。計測するパスを指定してください');
+      throw const RatchetException(
+        'there is no lib or bin directory. Specify the paths to measure',
+      );
     }
     return found;
   }
@@ -58,7 +74,9 @@ Config _loadConfig(String root, String cwd, String? explicit) {
   final file = File(path);
   final descriptors = [for (final metric in allMetrics) metric.descriptor];
   if (!file.existsSync()) {
-    if (explicit != null) throw RatchetException('設定ファイル $explicit がありません');
+    if (explicit != null) {
+      throw RatchetException('config file $explicit does not exist');
+    }
     return Config.recommended(descriptors);
   }
   return parseConfig(
@@ -68,7 +86,7 @@ Config _loadConfig(String root, String cwd, String? explicit) {
   );
 }
 
-/// 基準と比べるための、今回の計測の状態。
+/// The state of this run, for comparing with the baseline.
 CurrentState currentState(String root, Config config, AnalysisResult result) {
   final measured = result.files.toSet();
   return CurrentState(
@@ -83,18 +101,18 @@ CurrentState currentState(String root, Config config, AnalysisResult result) {
   );
 }
 
-/// `--only` と `--disable` を重ねる。
+/// Applies `--only` and `--disable` on top of [config].
 Config selectMetrics(Config config, ArgResults args) {
   final only = args.multiOption('only').toSet();
   final disable = args.multiOption('disable').toSet();
   if (only.isNotEmpty && disable.isNotEmpty) {
-    throw UsageException('--only と --disable は同時に使えません', '');
+    throw UsageException('--only and --disable cannot be used together.', '');
   }
   final known = {for (final m in config.metrics) m.descriptor.id};
   final unknown = {...only, ...disable}.difference(known);
   if (unknown.isNotEmpty) {
     throw RatchetException(
-      '知らない指標です: ${unknown.join(', ')}(使えるもの: ${known.join(', ')})',
+      'unknown metric: ${unknown.join(', ')} (available: ${known.join(', ')})',
     );
   }
   if (only.isNotEmpty) {

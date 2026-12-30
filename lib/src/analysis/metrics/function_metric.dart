@@ -3,11 +3,11 @@ import '../function_unit.dart';
 import '../metric.dart';
 import '../source_file.dart';
 
-/// 関数の単位ごとに1つの値を出す指標。
+/// A metric with one value per function.
 abstract base class FunctionMetric implements Metric {
   const FunctionMetric();
 
-  /// 測らない単位では null。
+  /// Null if the function is not measured.
   int? valueOf(FunctionUnit unit, SourceFile file);
 
   @override

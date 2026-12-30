@@ -6,11 +6,12 @@ import '../model/measurement.dart';
 import '../model/metric_descriptor.dart';
 import 'reference.dart';
 
-/// 許容する既存の違反の記録(`quality_baseline.json`)。
+/// The record of accepted existing violations (`quality_baseline.json`).
 final class Baseline {
   const Baseline(this.reference);
 
-  /// しきい値を持つ指標は違反だけを、増加を見る指標は比べるために全件を記録する。
+  /// Threshold metrics record only violations. Increase metrics record every
+  /// measurement, because later runs compare against it.
   factory Baseline.of(Config config, Iterable<Measurement> measurements) {
     final settings = {
       for (final m in config.metrics)
@@ -57,7 +58,8 @@ final class Baseline {
 
   final Reference reference;
 
-  /// 1項目を1行にし、行番号を含めない。差分と衝突を小さくするため。
+  /// Writes one entry per line and leaves out line numbers, to keep diffs and
+  /// merge conflicts small.
   String encode() {
     final entries = reference.values.entries.toList()
       ..sort((a, b) => _compareKeys(a.key, b.key));

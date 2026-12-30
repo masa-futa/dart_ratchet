@@ -15,7 +15,7 @@ enum FindingStatus {
   final String id;
 }
 
-/// しきい値か基準に照らした違反。
+/// A violation of the threshold or the reference.
 final class Finding {
   const Finding({
     required this.measurement,
@@ -30,13 +30,13 @@ final class Finding {
   final FindingStatus status;
   final int? threshold;
 
-  /// 判定に使った基準値。
+  /// The reference value used for the decision.
   final int? baseline;
 
   bool get isExisting => status == FindingStatus.existing;
 }
 
-/// 実行したときの指標の設定。
+/// The settings of a metric for this run.
 final class MetricInfo {
   const MetricInfo({
     required this.id,
@@ -55,7 +55,7 @@ final class MetricInfo {
   final int? threshold;
 }
 
-/// `// quality:ignore` の1件。
+/// One `// quality:ignore` comment.
 final class Suppression {
   const Suppression({
     required this.file,
@@ -70,7 +70,7 @@ final class Suppression {
   final String reason;
 }
 
-/// `check` の結果。JSON の形式は docs/json-schema.md。
+/// The result of `check`. docs/json-schema.md describes the JSON.
 final class Report {
   const Report({
     required this.files,
@@ -146,7 +146,7 @@ final class Report {
   final int excludedFiles;
   final int suppressed;
 
-  /// 基準より良くなった件数。
+  /// Number of entries that are better than the reference.
   final int improved;
   final List<MetricInfo> metrics;
   final List<Suppression> suppressions;
@@ -161,7 +161,7 @@ final class Report {
   int _count(Severity severity) =>
       findings.where((f) => !f.isExisting && f.severity == severity).length;
 
-  /// 末尾に改行を付けた JSON。
+  /// JSON with a trailing newline.
   String encode() =>
       '${const JsonEncoder.withIndent('  ').convert(_toJson())}\n';
 

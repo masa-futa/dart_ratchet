@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# 失敗の原因の行にコメントする。同じ指摘には、目印で見つけた前回のコメントを更新する。
-# 投稿できなくても合否は変えない。解消した指摘のコメントは、返信が消えないよう残す。
+# Comments on the lines that caused the failure. For a finding that already has a comment, finds it by its marker and
+# updates it.
+# The result stays the same even if posting fails. Comments on resolved findings stay, so that replies are not lost.
 set -euo pipefail
 # shellcheck source=action/common.sh
 source "$(dirname "$0")/common.sh"
 
-limit=10 # 残りは要約に出ている。
+limit=10 # The summary lists the rest.
 comments=repos/$GITHUB_REPOSITORY/pulls
 
 warn() {
@@ -23,11 +24,11 @@ fetch_api() {
 }
 
 if ! pages=$(fetch_api comments) || ! files=$(fetch_api files); then
-  warn '行へのコメントを読めませんでした。要約は実行結果のページにあります。'
+  warn 'Could not read the line comments. The summary is on the workflow run page.'
   exit 0
 fi
 own=$(jq -cs '[.[][] | select(.user.login == "github-actions[bot]") | {id, body}]' <<<"$pages")
-# 差分にないファイルには投稿できないので、件数の枠を使わせない。
+# Files outside the diff cannot be commented on, so do not let them use up the limit.
 targets=$(jq -c --argjson limit "$limit" --arg prefix "$prefix" \
   --slurpfile files <(jq -c '.[].filename' <<<"$files") '
   [.[] | select(($prefix + .path) as $path | $files | index($path))] | .[:$limit][]
@@ -36,18 +37,18 @@ targets=$(jq -c --argjson limit "$limit" --arg prefix "$prefix" \
 
 fetch_commit "$PR_HEAD_SHA" || true
 
-# 測ったのはマージ結果。PR の先頭とファイルが違えば、行番号がずれている。
+# We measured the merge result. If the file differs from the PR head, the line numbers are off.
 same_as_head() {
   git diff --quiet "$PR_HEAD_SHA" HEAD -- ":(literal)$1" 2>/dev/null
 }
 
-# 断られたときの HTTP のステータス。
+# HTTP status of the rejection.
 status=''
 
-# 作れなければ 1。理由は status に入れる。
+# Returns 1 if the request fails, with the reason in status.
 request() {
   local errors
-  # 続けて書き込むと、GitHub の二次制限にかかる。
+  # Writing in quick succession triggers GitHub's secondary rate limit.
   sleep "${WRITE_INTERVAL:-1}"
   if errors=$(gh api --method "$1" "$2" --input - 2>&1 >/dev/null); then
     return
@@ -80,7 +81,7 @@ post() {
   body=$(jq --arg path "$prefix$path" '. + {path: $path}' <<<"$body")
   if [[ -n $line ]] && same_as_head "$path"; then
     create "$(jq --argjson line "$line" '. + {line: $line, side: "RIGHT"}' <<<"$body")" && return
-    # 関数の中だけを変えた PR では、名前の行が差分になく 422 で断られる。
+    # If the PR only changes the inside of a function, the line with its name is not in the diff and GitHub returns 422.
     [[ $status == 422 ]] || return 1
   fi
   create "$(jq '. + {subject_type: "file"}' <<<"$body")"
@@ -89,8 +90,8 @@ post() {
 while IFS= read -r item; do
   status=''
   if ! post "$item"; then
-    warn "行へのコメントを投稿できませんでした(HTTP ${status:-不明})。要約に同じ内容があります。"
-    # 権限や回数の制限なら、残りも断られる。
+    warn "Could not post a line comment (HTTP ${status:-unknown}). The summary has the same information."
+    # If the cause is a permission or a rate limit, the rest would be rejected too.
     [[ $status == 422 ]] || break
   fi
 done <<<"$targets"

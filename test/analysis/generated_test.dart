@@ -2,7 +2,7 @@ import 'package:dart_ratchet/src/analysis/generated.dart';
 import 'package:test/test.dart';
 
 void main() {
-  group('生成コード', () {
+  group('generated code', () {
     for (final header in [
       '// GENERATED CODE - DO NOT MODIFY BY HAND',
       '/// GENERATED CODE - DO NOT MODIFY BY HAND',
@@ -11,7 +11,7 @@ void main() {
       '/* AUTOMATICALLY GENERATED CODE DO NOT MODIFY */',
       '/**\n * Generated code. Do not edit.\n */',
       '// GENERATED from a.dart by b.sh.\n// Do not modify by hand.',
-      '/* ライセンス */\n\n// GENERATED CODE - DO NOT MODIFY',
+      '/* License */\n\n// GENERATED CODE - DO NOT MODIFY',
       '#!/usr/bin/env dart\n// GENERATED CODE - DO NOT MODIFY',
       '\uFEFF// GENERATED CODE - DO NOT MODIFY\r\n',
     ]) {
@@ -19,17 +19,17 @@ void main() {
     }
   });
 
-  group('手で書いたコード', () {
+  group('hand-written code', () {
     for (final source in [
       '',
       '// generated on demand\nvar a;',
       'var a;\n// GENERATED CODE - DO NOT MODIFY',
-      '/* メモ */\nvar a;\n/* GENERATED CODE - DO NOT MODIFY */',
+      '/* Note */\nvar a;\n/* GENERATED CODE - DO NOT MODIFY */',
       '// This file is NOT generated. Do not edit without asking.\nvar a;',
       '/// Merges generated routes.\n/// Do not modify the order.\nvar a;',
-      '// Uses generated code.\n// メモ\n// Do not edit.\nvar a;',
+      '// Uses generated code.\n// Note.\n// Do not edit.\nvar a;',
       '/// Writes the generated client.\n///\n/// Starts with "do not edit".\nvar a;',
-      "// メモ\rconst a = 'GENERATED CODE - DO NOT MODIFY';\r",
+      "// Note\rconst a = 'GENERATED CODE - DO NOT MODIFY';\r",
     ]) {
       test(source, () => expect(isGenerated(source), isFalse));
     }
