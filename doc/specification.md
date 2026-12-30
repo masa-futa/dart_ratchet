@@ -26,7 +26,7 @@ A value is a violation when it is over the threshold. [calibration.md](calibrati
 | `type-cast` | Type and null safety | File | Any increase over the reference | warning |
 | `explicit-dynamic` | Type and null safety | File | Any increase over the reference | warning |
 
-Change frequency (number of changes × cyclomatic complexity) does not affect the verdict. The `hotspots` command lists the top files (2.4).
+Change frequency (number of changes × cyclomatic complexity) does not affect the verdict. The `hotspots` command lists the top files (2.4). Neither do the dependencies between directories, which the `modules` command lists (2.5).
 
 ### 2.1 What counts as a function
 
@@ -71,6 +71,29 @@ LCOM4 connects methods that use the same field and methods that call each other,
 - Git 2.37 or later is required
 - In a shallow clone, a note on stderr says that only part of the history was read
 - The exit code is 0. It is 2 for errors such as a directory that is not a Git repository, a repository with no commits, or a configuration or syntax error
+
+### 2.5 Dependencies between modules (`modules`)
+
+`dart_ratchet modules [--top 10] [--format text|json] [--output file]` lists the directories that many files use and that depend on many files. A change there is both likely to be needed and likely to spread.
+
+- **Module**: a directory that directly contains measured files, `.` for the root. Subdirectories are separate modules. A part belongs to the module of its library, even from another directory
+- **Dependency**: an `import` or `export` of a measured file in another module, including every branch of a conditional one. `part`, `dart:` libraries, packages outside the root and files that are not measured do not count
+- **Re-export-only file**: a file with no declarations, at least one `export`, and no directives other than `library`, `import` and `export`. Whoever imports it depends on the files behind it, through any number of exports, that declare a public name the importing code contains. Names declared in a generated part count too. Whoever exports it depends on every file behind it, or on those that declare a name in its `show`. It is not a user itself. Modules made only of such files are not listed, only counted
+- `package:` URIs lead to `lib` of the package with that name, among the `pubspec.yaml` files between the measured files and the root. If several share the name, the package that contains the importing file is used; otherwise the dependency does not count. A `pubspec.yaml` that is broken or has no name is ignored
+
+| Value | Definition |
+| --- | --- |
+| Users (Ca) | Number of files outside the module that depend on it |
+| Dependencies (Ce) | Number of files the module imports or exports that lead to another module. A re-export-only file counts as one |
+| Instability (I) | Ce / (Ca + Ce) |
+| Abstractness (A) | `abstract` and `sealed` classes / all classes, mixins, enums and extension types |
+| Distance from the main sequence (D) | \|A + I − 1\| |
+
+- A ratio without a value is shown as `n/a`, and as `null` in JSON: I if there are neither users nor dependencies, A if there are no types, D if either is missing
+- The order is users × dependencies, then users, both from the highest, then path. The ratios do not affect it, because [a high D rarely pointed at a problem](calibration.md#evaluating-the-dependency-values)
+- **Limits**: names are compared as text, so a user may be counted for an unrelated declaration with the same name. The operators of an extension, and names behind a `show` or `hide` inside a re-export-only file, are not checked. In Dart every class can be implemented, so A is lower than how replaceable the code really is
+- The scope is `paths` and `exclude` from the configuration. Suppression comments have no effect
+- The exit code is 0. It is 2 for errors, such as a configuration or syntax error
 
 ## 3. Configuration (`quality.yaml`)
 

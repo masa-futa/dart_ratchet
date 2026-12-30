@@ -40,12 +40,15 @@ final class AnalysisResult {
 /// does not reject malformed ones either.
 ///
 /// If [allowEmpty] is true, skips missing paths and accepts having no files.
+///
+/// [onSource] receives each parsed file, in the order of the paths.
 AnalysisResult analyzeProject({
   required String root,
   required List<String> paths,
   required Config config,
   bool useSuppressions = true,
   bool allowEmpty = false,
+  void Function(SourceFile)? onSource,
 }) {
   final excludes = [
     for (final pattern in config.exclude) Glob(pattern, context: p.posix),
@@ -68,13 +71,13 @@ AnalysisResult analyzeProject({
       continue;
     }
     files.add(relative);
-    collector.add(
-      parseSource(
-        path: relative,
-        content: content,
-        languageVersion: versions.forDirectory(p.dirname(absolute)),
-      ),
+    final source = parseSource(
+      path: relative,
+      content: content,
+      languageVersion: versions.forDirectory(p.dirname(absolute)),
     );
+    onSource?.call(source);
+    collector.add(source);
   }
   if (files.isEmpty && !allowEmpty) {
     throw RatchetException('no Dart files to measure ($excluded excluded)');

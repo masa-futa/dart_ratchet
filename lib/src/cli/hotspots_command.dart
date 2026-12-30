@@ -1,7 +1,4 @@
-import 'dart:io';
-
 import 'package:args/command_runner.dart';
-import 'package:path/path.dart' as p;
 
 import '../analysis/metrics/cyclomatic_complexity.dart';
 import '../analysis/project_analyzer.dart';
@@ -10,6 +7,7 @@ import '../model/hotspots.dart';
 import '../model/measurement.dart';
 import '../render/hotspots_text.dart';
 import '../render/printable.dart';
+import 'output_options.dart';
 import 'project_options.dart';
 import 'runner.dart';
 
@@ -17,26 +15,15 @@ import 'runner.dart';
 final class HotspotsCommand extends Command<int> {
   HotspotsCommand({required this.out, required this.err, required this.cwd}) {
     addProjectOptions(argParser);
-    argParser
-      ..addOption('top', defaultsTo: '10', help: 'Number of files to show.')
-      ..addOption(
-        'since',
-        valueHelp: 'YYYY-MM-DD',
-        help:
-            'Count only commits made on or after this date (UTC). '
-            'Defaults to all history.',
-      )
-      ..addOption(
-        'format',
-        allowed: ['text', 'json'],
-        defaultsTo: 'text',
-        help: 'Output format.',
-      )
-      ..addOption(
-        'output',
-        abbr: 'o',
-        help: 'File to write the result to. Defaults to stdout.',
-      );
+    addTopOption(argParser, things: 'files');
+    argParser.addOption(
+      'since',
+      valueHelp: 'YYYY-MM-DD',
+      help:
+          'Count only commits made on or after this date (UTC). '
+          'Defaults to all history.',
+    );
+    addOutputOptions(argParser);
   }
 
   final StringSink out;
@@ -63,7 +50,7 @@ final class HotspotsCommand extends Command<int> {
         'hotspots takes no paths. Set the scope with "paths" in the config.',
       );
     }
-    final top = _parseTop(args.option('top')!);
+    final top = parseTop();
     final since = _parseSince(args.option('since'));
     final project = Project.load(args, cwd: cwd);
     final history = readHistory(project.root, since: since);
@@ -86,10 +73,11 @@ final class HotspotsCommand extends Command<int> {
         top: top,
       ),
     );
-    _write(
-      args.option('format') == 'json'
-          ? report.encode()
-          : renderHotspots(report),
+    writeResult(
+      text: () => renderHotspots(report),
+      json: report.encode,
+      out: out,
+      cwd: cwd,
     );
     return ExitCodes.passed;
   }
@@ -107,14 +95,6 @@ final class HotspotsCommand extends Command<int> {
     );
   }
 
-  int _parseTop(String value) {
-    final top = int.tryParse(value);
-    if (top == null || top < 1) {
-      usageException('--top must be an integer of 1 or more.');
-    }
-    return top;
-  }
-
   /// Git does not reject dates it cannot read or years outside 1970-2099. It
   /// silently fills them in from the current time.
   String? _parseSince(String? value) {
@@ -130,14 +110,6 @@ final class HotspotsCommand extends Command<int> {
       usageException('--since must be between the years 1970 and 2099.');
     }
     return value;
-  }
-
-  void _write(String text) {
-    if (argResults!.option('output') case final output?) {
-      File(p.join(cwd, output)).writeAsStringSync(text);
-    } else {
-      out.write(text);
-    }
   }
 }
 
