@@ -4,7 +4,7 @@ Architecture characteristics are the qualities a system needs besides its featur
 
 ## From characteristic to check
 
-For metrics, "fails" and "warns" say what happens by default when a change makes things worse, and "off" means disabled by default. You can change this in [`quality.yaml`](specification.md#3-configuration-qualityyaml). The results of other tools are different: any error fails, old or new, and `quality.yaml` does not change that.
+For metrics, "fails" and "warns" say what happens by default when a change makes things worse, and "off" means disabled by default. You can change this in [`quality.yaml`](specification.md#3-configuration-qualityyaml). The results of other tools are different: an error or warning from `dart analyze`, or a failed test, fails even if it is old, and `quality.yaml` does not change that.
 
 | Characteristic | Check | Effect | What we know |
 | --- | --- | --- | --- |
@@ -38,7 +38,7 @@ metrics:
 
 `circular-dependency` compares with the base commit. The GitHub Action does this for you; [locally you need a base report](getting-started.md#4-change-the-configuration), and without one the metric is not judged. It skips some new cycles that are usually fine, and it cannot be suppressed in the code.
 
-If you have a `quality_baseline.json`, run `dart_ratchet baseline` after you lower a threshold. Otherwise functions between the new and the old limit count as new violations. This also accepts everything else that got worse, so do it from the main branch, in its own pull request.
+If you have a `quality_baseline.json`, run `dart_ratchet baseline` after you lower a threshold. Without that, functions between the new and the old limit count as new violations. Recording a new baseline also accepts everything else that got worse, so do it from the main branch, in its own pull request.
 
 A check costs attention every time it warns. Leave out the ones that protect nothing you chose.
 
