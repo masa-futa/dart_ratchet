@@ -44,7 +44,7 @@ jobs:
         working-directory: ${{ matrix.package }}
     # runs-on and the other steps are the same as in the README
     steps:
-      - uses: masa-futa/dart_ratchet@v0.2.0
+      - uses: masa-futa/dart_ratchet@v0.3.0
         with:
           working-directory: ${{ matrix.package }}
           analyze: analyze.json
@@ -76,7 +76,7 @@ metrics:
 
 Three metrics are disabled by default ([measurements](calibration.md)). Turn on the ones that matter to your project.
 
-- `circular-dependency` warns when a change makes files depend on each other in a circle
+- `circular-dependency` warns when a change makes files depend on each other in a circle. It skips cases that are usually fine: a new file that joins a circle, and a new circle of two files if one of them is new
 - `ignore-comment` warns when more diagnostics are silenced with `// ignore:`. Many of these are justified, so it suits teams that review every one
 - `lcom4` warns about classes that could be split. Most of its warnings miss the mark
 
@@ -93,7 +93,7 @@ In a monorepo, add the path of the package to the root, as in `--root /tmp/base/
 
 If generated libraries such as the output of `flutter gen-l10n` are not committed, add them to `exclude` (for example `lib/l10n/**`). The base commit does not have them, so their cycles would be reported in every pull request.
 
-If you have a baseline file, `ignore-comment` reports nothing until you run `dart_ratchet baseline` again. That also accepts everything else that got worse, so do it from the main branch, in its own pull request.
+`ignore-comment` compares with the baseline file, or with the base commit if there is no such file. With neither, it reports nothing. If you have a baseline file, it also reports nothing until you run `dart_ratchet baseline` again. That also accepts everything else that got worse, so do it from the main branch, in its own pull request.
 
 The metrics and their defaults are in [section 2 of the specification](specification.md#2-metrics), and the syntax is in [section 3](specification.md#3-configuration-qualityyaml).
 
