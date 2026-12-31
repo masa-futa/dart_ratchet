@@ -28,9 +28,22 @@ Each cell is "95th percentile / 99th percentile / maximum / share over the thres
 ## Decisions
 
 - **Cyclomatic complexity 15, nesting 4 (error)**: at most 3% were over, and 3 of the 6 repositories had none. The baseline keeps existing violations from failing, so these stay as they are
+  - 10 is often recommended. It would have put about twice as many functions over the limit, as the table below shows. We have not judged whether the functions from 11 to 15 are worth changing
 - **Lines 50, parameters 5 (warning)**: at most 6% were over. Those over the parameter limit include constructors of classes that just group values. Warnings do not fail the check, so there is no exception for them
 - **LCOM4 (disabled by default)**: as described below, many warnings missed the mark. To use it, write `lcom4: true` in `quality.yaml`
 - **Silenced diagnostics (disabled by default)**: [fewer than 70% of the increases were worth a look](#evaluating-ignore-comments). To use it, write `ignore-comment: true`
+
+Functions over each limit of cyclomatic complexity, measured with 0.3.0 at the same commits:
+
+| Repository | Functions | Over 15 | Over 10 |
+| --- | --- | --- | --- |
+| masa-futa/scenario_patrol | 1734 | 47 (2.7%) | 88 (5.1%) |
+| masa-futa/flutter_boiler_template | 167 | 0 (0.0%) | 0 (0.0%) |
+| VeryGoodOpenSource/very_good_cli | 515 | 0 (0.0%) | 9 (1.7%) |
+| felangel/bloc | 1175 | 0 (0.0%) | 3 (0.3%) |
+| rrousselGit/riverpod | 2691 | 42 (1.6%) | 85 (3.2%) |
+| flutter/samples | 1533 | 6 (0.4%) | 11 (0.7%) |
+| Total | 7815 | 95 (1.2%) | 196 (2.5%) |
 
 ## Evaluating LCOM4
 
